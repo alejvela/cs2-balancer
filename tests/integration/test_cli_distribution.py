@@ -5,7 +5,16 @@ import tomllib
 import venv
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def isolate_subprocess_coverage(monkeypatch):
+    # pytest-cov's .pth hook starts child coverage when this key is present.
+    # The temporary working directories have no project branch configuration.
+    monkeypatch.delenv("COV_CORE_SOURCE", raising=False)
 
 
 def test_information_commands_are_lightweight(tmp_path):
