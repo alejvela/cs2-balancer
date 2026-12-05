@@ -51,7 +51,6 @@ def test_installed_wheel_console_script(tmp_path):
             "-m",
             "pip",
             "wheel",
-            "--no-deps",
             "-w",
             str(wheels),
             str(ROOT),
@@ -60,14 +59,14 @@ def test_installed_wheel_console_script(tmp_path):
         env=env,
         check=True,
     )
-    (wheel,) = wheels.glob("*.whl")
+    (wheel,) = wheels.glob("cs2_balancer-*.whl")
     prefix = tmp_path / "installed"
     venv.EnvBuilder(with_pip=True).create(prefix)
     scripts = prefix / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     command = scripts / ("cs2-balancer.exe" if os.name == "nt" else "cs2-balancer")
     subprocess.run(
-        [python, "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)],
+        [python, "-m", "pip", "install", "--no-index", "--find-links", str(wheels), str(wheel)],
         cwd=tmp_path,
         env=env,
         check=True,
@@ -83,7 +82,7 @@ def test_installed_wheel_console_script(tmp_path):
         (["balance", "--help"], 0, "Balance a roster"),
         (["tournament-report", "--help"], 0, "Generate a tournament report"),
         ([], 2, "usage:"),
-        (["balance"], 2, "not available yet"),
+        (["balance"], 2, "--source"),
         (["tournament-report"], 2, "not available yet"),
         (["other"], 2, "invalid choice"),
         (["--ver"], 2, "unrecognized arguments"),
@@ -94,3 +93,13 @@ def test_installed_wheel_console_script(tmp_path):
         assert result.returncode == code, result.stderr
         assert text in (result.stderr if code else result.stdout)
     assert not list(work.iterdir())
+    (work / "stats.csv").write_text(
+        "Nick,SteamID,ELO,KD\nAlpha,S1,1600,1.0\nBravo,S2,1400,0.9\n", encoding="utf-8"
+    )
+    subprocess.run(
+        [command, "balance", "--source", "csv", "--input", "stats.csv",
+         "--mode", "fast", "--teams", "2", "--team-size", "1", "--title", "Offline LAN"],
+        cwd=work, env=env, check=True,
+    )
+    html = (work / "output" / "lan_report.html").read_text(encoding="utf-8")
+    assert all(text in html for text in ("Offline LAN", "Alpha", "Bravo"))
