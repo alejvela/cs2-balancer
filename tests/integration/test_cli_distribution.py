@@ -103,3 +103,13 @@ def test_installed_wheel_console_script(tmp_path):
     )
     html = (work / "output" / "lan_report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("Offline LAN", "Alpha", "Bravo"))
+    event = work / "event"
+    event.mkdir()
+    (event / "stats.csv").write_bytes((work / "stats.csv").read_bytes())
+    (event / "lan.toml").write_text(
+        'schema_version=1\n[balance]\nsource="csv"\ninput="stats.csv"\n'
+        'output="report.html"\nmode="fast"\nteams=2\nteam_size=1\ntitle="TOML LAN"'
+    )
+    subprocess.run([command, "balance", "--config", "event/lan.toml"], cwd=work, env=env, check=True)
+    html = (event / "report.html").read_text(encoding="utf-8")
+    assert all(text in html for text in ("TOML LAN", "Alpha", "Bravo"))
