@@ -45,6 +45,10 @@ def get_player_identity(
     return f"nick:{nickname.strip().casefold()}"
 
 
+class RosterValidationError(RuntimeError):
+    """Input player count or identities are invalid."""
+
+
 def validate_players(
     players: Iterable[Any],
     expected_player_count: int,
@@ -57,7 +61,7 @@ def validate_players(
     player_list = list(players)
 
     if len(player_list) != expected_player_count:
-        raise RuntimeError(
+        raise RosterValidationError(
             f"Se han importado {len(player_list)} jugadores. "
             f"Se esperaban {expected_player_count}."
         )
@@ -65,7 +69,7 @@ def validate_players(
     object_ids = [id(player) for player in player_list]
 
     if len(object_ids) != len(set(object_ids)):
-        raise RuntimeError(
+        raise RosterValidationError(
             "La colección de entrada contiene instancias de Player duplicadas."
         )
 
@@ -76,7 +80,7 @@ def validate_players(
     ]
 
     if duplicated:
-        raise RuntimeError(
+        raise RosterValidationError(
             f"La colección de entrada contiene jugadores duplicados: {duplicated}."
         )
 

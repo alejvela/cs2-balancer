@@ -24,9 +24,14 @@ def test_help(argv, text, capsys):
         ([], "required"),
         (["other"], "invalid choice"),
         (["--ver"], "unrecognized arguments"),
-        (["balance", "--he"], "unrecognized arguments"),
+        (
+            ["balance", "--source", "csv", "--input", "a.csv", "--he"],
+            "unrecognized arguments",
+        ),
         (["tournament-report", "--input", "data.csv"], "unrecognized arguments"),
-        (["balance"], "balance is not available yet"),
+        (["balance"], "--source"),
+        (["balance", "--source", "csv"], "--input"),
+        (["balance", "--source", "faceit"], "invalid choice"),
         (["tournament-report"], "tournament-report is not available yet"),
     ],
 )
@@ -55,3 +60,28 @@ def test_version_without_distribution_metadata(monkeypatch, capsys):
     monkeypatch.setattr(cli.metadata, "version", missing)
     assert cli.main(["--version"]) == 0
     assert "metadata unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--teams", "--team-size"])
+@pytest.mark.parametrize("value", ["0", "-1", "two"])
+def test_invalid_team_dimensions(flag, value, capsys):
+    assert (
+        cli.main(["balance", "--source", "csv", "--input", "stats.csv", flag, value])
+        == 2
+    )
+    assert flag in capsys.readouterr().err
+
+
+def test_balance_help_documents_options(capsys):
+    assert cli.main(["balance", "--help"]) == 0
+    help_text = capsys.readouterr().out
+    for option in (
+        "--source",
+        "--input",
+        "--output",
+        "--mode",
+        "--teams",
+        "--team-size",
+        "--title",
+    ):
+        assert option in help_text

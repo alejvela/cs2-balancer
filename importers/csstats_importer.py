@@ -11,6 +11,10 @@ from models.player import Player
 from scrapers.player_record import ActivityRecord
 
 
+class CsvImportError(RuntimeError):
+    """A CSV row or roster could not be imported."""
+
+
 class CssStatsImporter:
     """
     Importa jugadores desde el CSV intermedio generado a partir
@@ -431,13 +435,13 @@ class CssStatsImporter:
                 )
 
                 if self._strict:
-                    raise RuntimeError(
+                    raise CsvImportError(
                         f"Could not import row "
                         f"{row_number}: {error}"
                     ) from error
 
         if not players:
-            raise RuntimeError(
+            raise CsvImportError(
                 "No valid Player instances were imported."
             )
 
