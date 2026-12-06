@@ -150,3 +150,81 @@ def test_html_destination_link_cannot_modify_csv(capsys):
     assert cli.main([*ARGS, "--output", "report"]) == 1
     assert "input CSV" in capsys.readouterr().err
     assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "mode,assigned,nodes,incumbent",
+    [
+        ("fast", False, 1000, True),
+        ("stable", False, 1000, True),
+        ("global", False, 1000, False),
+        ("global", False, 1, True),
+        ("global", True, 1, False),
+    ],
+)
+def test_toml_balance_from_other_directory(
+    mode, assigned, nodes, incumbent, monkeypatch
+):
+    event = Path("event")
+    event.mkdir()
+    source = write_roster((1, 1, 2, 2)) if assigned else write_roster()
+    source.rename(event / source)
+    path = event / "lan.toml"
+    path.write_text(
+        'schema_version=1\n[balance]\nsource="csv"\ninput="stats.csv"\n'
+        'output="report.html"\nteams=2\nteam_size=2\nmode="global"\ntitle="Local LAN"\n'
+        f"[global]\nmaximum_nodes={nodes}\nuse_incumbent={str(incumbent).lower()}"
+    )
+    results = []
+    run = BalancingApplication.run
+
+    def observe(application, request):
+        result = run(application, request)
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(BalancingApplication, "run", observe)
+    assert cli.main(["balance", "--config", str(path), "--mode", mode]) == 0
+    (result,) = results
+    assert result.evaluation_only is assigned
+    assert result.metadata["optimization_mode"] == (None if assigned else mode)
+    if mode == "global" and not assigned:
+        assert (result.initial_score is None) is (not incumbent)
+        assert result.stopped_by_limit is (nodes == 1)
+        assert result.optimality_proven is (nodes != 1)
+    html = (event / "report.html").read_text(encoding="utf-8")
+    assert all(text in html for text in ("Local LAN", "Player0", "Player3"))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,
+        "schema_version=None",
+        "schema_version=1",
+        "schema_version=1\n[global]\nmaximum_nodes=false",
+    ],
+)
+def test_configuration_errors_before_workflow(content, monkeypatch, capsys):
+    path = Path("bad.toml")
+    if content is not None:
+        path.write_text(content)
+    monkeypatch.setattr(
+        "application.balance_workflow.BalanceWorkflow.run",
+        lambda *args: pytest.fail("invalid config reached workflow"),
+    )
+    assert cli.main(["balance", "--config", str(path)]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert not list(Path.cwd().rglob("*.html"))
+
+
+def test_no_configuration_discovery(monkeypatch):
+    from configuration import balance_toml
+
+    for name in ("config.yaml", ".env", "balance.toml"):
+        Path(name).write_text("deliberately invalid")
+    monkeypatch.setattr(
+        balance_toml, "_read", lambda *args: pytest.fail("implicit config read")
+    )
+    write_roster()
+    assert cli.main([*ARGS, "--mode", "fast"]) == 0
