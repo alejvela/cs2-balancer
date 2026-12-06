@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from application.artifact_publisher import StagedArtifact
 from application.balance_console import (
     print_global_optimization,
     print_mode,
@@ -40,6 +41,9 @@ def create_run_metadata(
 
 class BalanceWorkflow:
     """Run one configured balance and publish its reports."""
+
+    def __init__(self, artifact: StagedArtifact | None = None):
+        self.artifact = artifact
 
     def run(self, config: ApplicationConfig) -> BaseReportResult:
         players_file = resolve_players_file(config)
@@ -80,9 +84,10 @@ class BalanceWorkflow:
             )
 
         reporting = create_reporting_components(config)
-        exported_path = reporting.exporter.export(
-            result=result, output=config.paths.output_report
-        )
+        if self.artifact is None:
+            exported_path = reporting.exporter.export(result=result, output=config.paths.output_report)
+        else:
+            exported_path = self.artifact.export(reporting.exporter, result)
         print_result(result=result, scoring_model=reporting.scoring_model)
         if isinstance(result, GlobalReportResult):
             print_global_optimization(result)

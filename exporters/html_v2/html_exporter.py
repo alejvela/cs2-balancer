@@ -7,6 +7,7 @@ from pathlib import Path
 from application.results.base_report_result import (
     BaseReportResult,
 )
+from exporters.html_path import html_path
 from exporters.html_v2.report_context import (
     ReportContext,
 )
@@ -895,14 +896,7 @@ class HtmlExporterV2:
                 "output must be a string or Path."
             )
 
-        output_path = Path(
-            output
-        )
-
-        if output_path.suffix.casefold() != ".html":
-            output_path = output_path.with_suffix(
-                ".html"
-            )
+        output_path = html_path(Path(output))
 
         output_path.parent.mkdir(
             parents=True,
