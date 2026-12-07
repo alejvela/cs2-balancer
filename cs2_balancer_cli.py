@@ -15,24 +15,24 @@ def _positive_int(value: str) -> int:
     return number
 
 
-def _balance(config) -> int:
+def _balance(config, path, overwrite) -> int:
+    from application.artifact_publisher import ArtifactError, ArtifactPublisher
     from application.balance_validation import RosterValidationError
     from application.balance_workflow import BalanceWorkflow
     from importers.csstats_importer import CsvImportError
 
     try:
-        # The legacy HTML exporter supplies this suffix for extensionless paths.
-        report = config.paths.output_report
-        if report.suffix.casefold() != ".html":
-            report = report.with_suffix(".html")
-        if (
-            report.exists()
-            and config.paths.generated_stats.exists()
-            and report.samefile(config.paths.generated_stats)
-        ):
-            raise ValueError("the HTML destination refers to the input CSV")
-        BalanceWorkflow().run(config)
+        protected = {
+            "input CSV": config.paths.generated_stats,
+            "source roster": config.paths.source_players,
+            "FACEIT diagnostics": config.paths.faceit_errors,
+        }
+        if path is not None:
+            protected["configuration file"] = path
+        with ArtifactPublisher(config.paths.output_report, protected, overwrite).stage() as artifact:
+            BalanceWorkflow(artifact).run(config)
     except (
+        ArtifactError,
         OSError,
         ValueError,
         csv.Error,
@@ -58,6 +58,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         allow_abbrev=False,
     )
     balance.add_argument("--config", type=Path, help="explicit versioned TOML file")
+    balance.add_argument("--overwrite", action="store_true", default=False, help="replace an existing HTML report")
     balance.add_argument("--source", choices=["csv"], help="local roster source")
     balance.add_argument("--input", help="player statistics CSV")
     balance.add_argument("--output", help="HTML report path")
@@ -93,12 +94,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             flags = vars(args).copy()
             del flags["version"], flags["command"]
+            overwrite = flags.pop("overwrite")
             path = flags.pop("config", None)
             try:
                 config = effective_balance_config(path, flags)
             except BalanceConfigError as error:
                 balance.error(str(error))
-            return _balance(config)
+            return _balance(config, path, overwrite)
         parser.error(f"{args.command} is not available yet")
     except KeyboardInterrupt:
         return 130

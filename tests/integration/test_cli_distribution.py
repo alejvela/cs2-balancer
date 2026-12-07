@@ -113,3 +113,13 @@ def test_installed_wheel_console_script(tmp_path):
     subprocess.run([command, "balance", "--config", "event/lan.toml"], cwd=work, env=env, check=True)
     html = (event / "report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("TOML LAN", "Alpha", "Bravo"))
+    invocation = [command, "balance", "--config", "event/lan.toml", "--output", "new report.txt"]
+    subprocess.run(invocation, cwd=work, env=env, check=True)
+    target = work / "new report.html"
+    original = target.read_bytes()
+    conflict = subprocess.run(invocation, cwd=work, env=env, capture_output=True, text=True)
+    assert conflict.returncode == 1 and "already exists" in conflict.stderr
+    assert target.read_bytes() == original
+    subprocess.run([*invocation, "--overwrite", "--title", "Replacement"], cwd=work, env=env, check=True)
+    replaced = target.read_text(encoding="utf-8")
+    assert "Replacement" in replaced and replaced.rstrip().endswith("</html>")

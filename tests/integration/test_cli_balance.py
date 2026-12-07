@@ -228,3 +228,17 @@ def test_no_configuration_discovery(monkeypatch):
     )
     write_roster()
     assert cli.main([*ARGS, "--mode", "fast"]) == 0
+
+@pytest.mark.parametrize("protected", ["stats.csv", "data/players.csv", "data/faceit_errors.csv", "event.toml"])
+def test_explicit_overwrite_protects_operator_files(protected, monkeypatch, capsys):
+    write_roster()
+    Path("data").mkdir()
+    config = Path("event.toml")
+    config.write_text('schema_version=1')
+    path = Path(protected)
+    path.touch()
+    original = path.read_bytes()
+    monkeypatch.setattr(BalancingApplication, "run", lambda *args: pytest.fail("unexpected optimization"))
+    assert cli.main([*ARGS, "--config", str(config), "--output", protected, "--overwrite"]) == 1
+    assert protected in capsys.readouterr().err.replace("\\", "/")
+    assert path.read_bytes() == original

@@ -9,6 +9,7 @@ import pytest
 
 import main
 from application import balance_workflow
+from application.artifact_publisher import ArtifactPublisher
 from application.balancing_application import BalancingApplication
 from application.balancing_request import BalancingRequest
 from application.results.optimization_result import OptimizationResult
@@ -122,6 +123,9 @@ def test_independent_reporting_preserves_html_and_console(
     old = composition.balancer.export(result=result, output=tmp_path / "old.html")
     new = reporting.exporter.export(result=result, output=tmp_path / "new.html")
     assert new.read_bytes() == old.read_bytes()
+    with ArtifactPublisher(tmp_path / "published", {}).stage() as artifact:
+        published = artifact.export(reporting.exporter, result)
+    assert published.read_bytes() == old.read_bytes()
     assert reporting.exporter.scoring_model is reporting.scoring_model
     main.print_result(result, composition.scoring_model)
     expected = capsys.readouterr().out
