@@ -1,4 +1,4 @@
-"""Version 1 operator configuration for offline balance runs."""
+"""Version 1 operator configuration for balance runs."""
 
 import math
 import tomllib
@@ -9,7 +9,7 @@ from pathlib import Path
 from configuration.application_config import ApplicationConfig
 from optimizer.modes.optimization_mode import OptimizationMode
 
-BALANCE_KEYS = {"source", "mode", "input", "output", "teams", "team_size", "title"}
+BALANCE_KEYS = {"source", "mode", "input", "output", "stats_output", "teams", "team_size", "title"}
 GLOBAL_KEYS = {
     "use_incumbent",
     "maximum_nodes",
@@ -33,7 +33,7 @@ def _validate(section: str, values: dict, allowed: set[str]) -> None:
     _check_keys(values, allowed, f"{section}.")
     for key, value in values.items():
         if key == "source":
-            valid = value == "csv"
+            valid = value in ("csv", "faceit")
         elif key == "mode":
             valid = value in ("fast", "stable", "global")
         elif key in ("teams", "team_size", "maximum_nodes", "maximum_evaluations"):
@@ -49,7 +49,7 @@ def _validate(section: str, values: dict, allowed: set[str]) -> None:
                 valid = False
         else:
             valid = isinstance(value, str) and bool(value.strip())
-            if valid and key in ("input", "output"):
+            if valid and key in ("input", "output", "stats_output"):
                 valid = "\x00" not in value
         if not valid:
             raise BalanceConfigError(f"invalid value for {section}.{key}")
@@ -69,7 +69,7 @@ def _read(path: Path) -> tuple[dict, dict]:
     limits = document.get("global", {})
     _validate("balance", balance, BALANCE_KEYS)
     _validate("global", limits, GLOBAL_KEYS)
-    for key in ("input", "output"):
+    for key in ("input", "output", "stats_output"):
         if key in balance:
             balance[key] = path.absolute().parent / balance[key]
     return balance, limits
@@ -84,7 +84,7 @@ def effective_balance_config(
     _validate("global", global_flags, GLOBAL_KEYS)
     limits.update(global_flags)
     _validate("balance", flags, BALANCE_KEYS)
-    for key in ("input", "output"):
+    for key in ("input", "output", "stats_output"):
         if key in flags:
             flags[key] = Path.cwd() / flags[key]
     balance.update(flags)
@@ -93,13 +93,18 @@ def effective_balance_config(
             raise BalanceConfigError(f"balance.{key} is required (TOML or --{key})")
 
     defaults = ApplicationConfig.production_defaults()
+    online = balance["source"] == "faceit"
+    if not online and "stats_output" in balance:
+        raise BalanceConfigError("--stats-output requires source faceit")
     event = defaults.event
     return replace(
         defaults,
-        faceit=replace(defaults.faceit, run_import=False),
+        faceit=replace(defaults.faceit, run_import=online),
         paths=replace(
             defaults.paths,
-            generated_stats=balance["input"],
+            source_players=balance["input"] if online else defaults.paths.source_players,
+            generated_stats=(balance.get("stats_output", defaults.paths.generated_stats)
+                             if online else balance["input"]),
             output_report=balance.get("output", defaults.paths.output_report),
         ),
         event=replace(

@@ -106,7 +106,7 @@ def test_invalid_root(tmp_path, snippet, key):
 @pytest.mark.parametrize(
     "key,value",
     [
-        ("balance.source", '"faceit"'),
+        ("balance.source", '"unknown"'),
         ("balance.source", "1"),
         ("balance.mode", '"FAST"'),
         ("balance.mode", "[]"),
@@ -152,4 +152,32 @@ def test_unreadable_config(monkeypatch, tmp_path):
 
     monkeypatch.setattr(Path, "open", denied)
     with pytest.raises(BalanceConfigError, match="private.toml.*access denied"):
+        effective_balance_config(path, {})
+
+
+def test_faceit_paths_and_source_precedence(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    event = tmp_path / "event"
+    event.mkdir()
+    path = event / "lan.toml"
+    path.write_text('schema_version=1\n[balance]\nsource="faceit"\ninput="roster.csv"\n'
+                    'stats_output="stats.csv"\noutput="report.html"')
+    config = effective_balance_config(path, {})
+    assert config.faceit.run_import
+    assert config.paths.source_players == event / "roster.csv"
+    assert config.paths.generated_stats == event / "stats.csv"
+    overridden = effective_balance_config(path, {"stats_output": "new.csv"})
+    assert overridden.paths == replace(config.paths, generated_stats=tmp_path / "new.csv")
+    with pytest.raises(BalanceConfigError, match="stats-output"):
+        effective_balance_config(path, {"source": "csv"})
+    defaults = ApplicationConfig.production_defaults()
+    assert effective_balance_config(None, {"source": "faceit", "input": "roster.csv"}
+                                    ).paths.generated_stats == defaults.paths.generated_stats
+
+
+@pytest.mark.parametrize("snippet", ['api_key="test"', 'stats_output=1', 'stats_output=""'])
+def test_invalid_faceit_fields(tmp_path, snippet):
+    path = tmp_path / "bad.toml"
+    path.write_text(f'schema_version=1\n[balance]\nsource="faceit"\ninput="roster.csv"\n{snippet}')
+    with pytest.raises(BalanceConfigError):
         effective_balance_config(path, {})

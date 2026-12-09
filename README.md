@@ -16,9 +16,31 @@ including safe proof certificates and explicit budget/result semantics.
 This candidate is not yet published. Tagging and publication require separate
 approval after review and merge; see [release notes](RELEASE_NOTES.md).
 
-The application remains developer-oriented and has no mature public CLI.
-Balancing offers the `BalancingApplication` Python API and the supported
-`main.py` entrypoint; tournament reporting uses the Python API shown below.
+The installed `cs2-balancer balance` command accepts a statistics CSV or a
+FACEIT roster. The Python API and the legacy `python main.py` entrypoint are
+also available.
+
+```sh
+cs2-balancer balance --source csv --input stats.csv --output offline.html
+cs2-balancer balance --source faceit --input roster.csv --stats-output stats.csv --output online.html
+```
+
+For FACEIT, set `FACEIT_API_KEY` in the process environment. The roster uses
+`Nick` and can include `FaceitNickname`, `Seed`, and `Team`. Complete team
+assignments select evaluation-only mode. The default generated statistics path
+is `data/players_stats.csv`. Failed player lookups can produce diagnostics at
+`data/faceit_errors.csv`. CSV mode reads the supplied statistics offline.
+
+An explicit v1 TOML file can supply `balance.source`, `balance.input`,
+`balance.stats_output` (FACEIT only), and `balance.output`. Paths in TOML are
+relative to that file. Explicit CLI flags override individual fields and resolve
+relative to the working directory.
+
+The CLI checks all potential destinations before contacting FACEIT. Add
+`--overwrite` to replace existing output files. Each file is published
+atomically. If import fails, balancing stops. If report generation fails after
+the statistics have been published, the complete new statistics remain and
+any previous report is preserved.
 
 ## LAN Team Balancing
 

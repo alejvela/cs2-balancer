@@ -10,6 +10,10 @@ from scrapers.faceit.faceit_player_record_map import FaceitPlayerRecordMapper
 from scrapers.faceit.faceit_scrapper import FaceitScraper
 
 
+class MissingFaceitCredential(RuntimeError):
+    pass
+
+
 def get_faceit_api_key() -> str:
     """
     Obtiene la API key de FACEIT desde la variable de entorno
@@ -19,14 +23,42 @@ def get_faceit_api_key() -> str:
     api_key = os.environ.get("FACEIT_API_KEY")
 
     if api_key is None:
-        raise RuntimeError("La variable de entorno FACEIT_API_KEY no está definida.")
+        raise MissingFaceitCredential("La variable de entorno FACEIT_API_KEY no está definida.")
 
     normalized = api_key.strip()
 
     if not normalized:
-        raise RuntimeError("La variable de entorno FACEIT_API_KEY está vacía.")
+        raise MissingFaceitCredential("La variable de entorno FACEIT_API_KEY está vacía.")
 
     return normalized
+
+
+def scrape_faceit_records(config: ApplicationConfig, api_key: str, **scrape_options):
+    with FaceitApiClient(
+        api_key=api_key,
+        preferred_game_id=(config.faceit.preferred_game_id),
+        fallback_game_ids=(config.faceit.fallback_game_ids),
+        timeout=config.faceit.timeout_seconds,
+        retries=config.faceit.retries,
+        retry_delay=(config.faceit.retry_delay_seconds),
+    ) as client:
+        mapper = FaceitPlayerRecordMapper(
+            game_id=config.faceit.preferred_game_id,
+            source_name="FACEIT",
+        )
+
+        scraper = FaceitScraper(
+            client=client,
+            mapper=mapper,
+            recent_matches=config.faceit.recent_matches,
+            strict=config.faceit.strict,
+            delay=config.faceit.delay_seconds,
+            maximum_seed_one_players=(config.event.number_of_teams),
+        )
+
+        records = scraper.scrape(config.paths.source_players, **scrape_options)
+
+        return records, scraper.errors
 
 
 def run_faceit_import(config: ApplicationConfig) -> Path:
@@ -67,31 +99,7 @@ def run_faceit_import(config: ApplicationConfig) -> Path:
 
     print()
 
-    with FaceitApiClient(
-        api_key=api_key,
-        preferred_game_id=(config.faceit.preferred_game_id),
-        fallback_game_ids=(config.faceit.fallback_game_ids),
-        timeout=config.faceit.timeout_seconds,
-        retries=config.faceit.retries,
-        retry_delay=(config.faceit.retry_delay_seconds),
-    ) as client:
-        mapper = FaceitPlayerRecordMapper(
-            game_id=config.faceit.preferred_game_id,
-            source_name="FACEIT",
-        )
-
-        scraper = FaceitScraper(
-            client=client,
-            mapper=mapper,
-            recent_matches=config.faceit.recent_matches,
-            strict=config.faceit.strict,
-            delay=config.faceit.delay_seconds,
-            maximum_seed_one_players=(config.event.number_of_teams),
-        )
-
-        records = scraper.scrape(config.paths.source_players)
-
-        scraper_errors = scraper.errors
+    records, scraper_errors = scrape_faceit_records(config, api_key)
 
     valid_records = [record for record in records if record.is_valid]
 
