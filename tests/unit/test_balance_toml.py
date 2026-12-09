@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,30 @@ def test_partial_file_completed_by_cli(tmp_path):
     assert config.global_search.maximum_nodes == defaults.global_search.maximum_nodes
     assert config.global_search.maximum_elapsed_seconds == 3
     assert config.paths.output_report == defaults.paths.output_report
+
+
+def test_offline_defaults_without_optional_overrides():
+    defaults = ApplicationConfig.production_defaults()
+    config = effective_balance_config(None, {"source": "csv", "input": "stats.csv"})
+    assert config == replace(
+        defaults,
+        paths=replace(defaults.paths, generated_stats=Path.cwd() / "stats.csv"),
+        faceit=replace(defaults.faceit, run_import=False),
+    )
+    assert config.global_search.use_incumbent is True
+
+
+@pytest.mark.parametrize("key,value", [
+    ("maximum_nodes", 2**64), ("maximum_evaluations", 1), ("maximum_elapsed_seconds", 0.125),
+])
+def test_one_budget_override(tmp_path, key, value):
+    path = tmp_path / "budgets.toml"
+    path.write_text("schema_version=1\n[global]\nmaximum_nodes=123\nmaximum_evaluations=456\n"
+                    "maximum_elapsed_seconds=7.5\nuse_incumbent=false")
+    flags = {"source": "csv", "input": "stats.csv"}
+    original = effective_balance_config(path, flags).global_search
+    actual = effective_balance_config(path, {**flags, key: value})
+    assert actual.global_search == replace(original, **{key: value})
 
 
 @pytest.mark.parametrize(

@@ -72,7 +72,7 @@ class BalanceWorkflow:
                 "EQUIPOS PREASIGNADOS EVALUADOS"
                 if result.evaluation_only
                 else (
-                    "EQUIPOS ÓPTIMOS GLOBAL"
+                    "EQUIPOS GLOBAL"
                     if config.optimization_mode is OptimizationMode.GLOBAL
                     else "EQUIPOS OPTIMIZADOS"
                 )
