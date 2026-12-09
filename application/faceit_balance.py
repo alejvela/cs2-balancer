@@ -7,10 +7,7 @@ from application.artifact_publisher import ArtifactError, ArtifactPublisher
 from application.balance_validation import RosterValidationError, validate_players
 from application.balance_workflow import BalanceWorkflow
 from exporters.html_path import html_path
-from importers.balance_source import (
-    get_faceit_api_key,
-    scrape_faceit_records,
-)
+from importers import balance_source
 from importers.csstats_importer import CssStatsImporter, CsvImportError
 from scrapers.csv_escraper_exporter import CsvScraperExporter
 from scrapers.faceit.faceit_api_client import (
@@ -84,9 +81,9 @@ def run_online_balance(config, config_file, overwrite):
 
 
 def _import_players(config, statistics, diagnostics):
-    key = get_faceit_api_key()
+    key = balance_source.get_faceit_api_key()
     try:
-        records, _ = scrape_faceit_records(
+        records, _ = balance_source.scrape_faceit_records(
             config,
             key,
             expected_count=config.event.expected_player_count,
