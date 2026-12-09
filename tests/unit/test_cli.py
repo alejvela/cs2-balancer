@@ -85,3 +85,16 @@ def test_balance_help_documents_options(capsys):
         "--title",
     ):
         assert option in help_text
+
+
+@pytest.mark.parametrize("flags", [
+    ["--global-use-incumbent", "--global-no-incumbent"],
+    ["--global-max-nodes", "true"], ["--global-max-nodes", "0"],
+    ["--global-max-evaluations", "-1"], ["--global-max-evaluations", "1.5"],
+    ["--global-max-seconds", "nan"], ["--global-max-seconds", "1e9999"],
+    ["--global-max-seconds", "-0.5"],
+])
+def test_invalid_global_flags(flags, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_balance", lambda *args: pytest.fail("unexpected workflow"))
+    assert cli.main(["balance", "--source", "csv", "--input", "a.csv", *flags]) == 2
+    assert "error:" in capsys.readouterr().err

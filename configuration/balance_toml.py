@@ -80,6 +80,9 @@ def effective_balance_config(
 ) -> ApplicationConfig:
     balance, limits = _read(path) if path is not None else ({}, {})
     flags = dict(overrides)
+    global_flags = {key: flags.pop(key) for key in GLOBAL_KEYS if key in flags}
+    _validate("global", global_flags, GLOBAL_KEYS)
+    limits.update(global_flags)
     _validate("balance", flags, BALANCE_KEYS)
     for key in ("input", "output"):
         if key in flags:

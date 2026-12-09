@@ -22,7 +22,6 @@ from configuration.application_config import ApplicationConfig
 from configuration.reporting_factory import create_reporting_components
 from importers.balance_source import resolve_players_file
 from importers.csstats_importer import CssStatsImporter
-from optimizer.modes.optimization_mode import OptimizationMode
 
 
 def create_run_metadata(
@@ -42,8 +41,9 @@ def create_run_metadata(
 class BalanceWorkflow:
     """Run one configured balance and publish its reports."""
 
-    def __init__(self, artifact: StagedArtifact | None = None):
+    def __init__(self, artifact: StagedArtifact | None = None, *, legacy_console: bool = False):
         self.artifact = artifact
+        self.legacy_console = legacy_console
 
     def run(self, config: ApplicationConfig) -> BaseReportResult:
         players_file = resolve_players_file(config)
@@ -68,15 +68,14 @@ class BalanceWorkflow:
         result.metadata["mode"] = result.mode.value
         print_mode(result.mode, config)
         if config.debug_final_teams:
-            debug_title = (
-                "EQUIPOS PREASIGNADOS EVALUADOS"
-                if result.evaluation_only
-                else (
-                    "EQUIPOS ÓPTIMOS GLOBAL"
-                    if config.optimization_mode is OptimizationMode.GLOBAL
-                    else "EQUIPOS OPTIMIZADOS"
-                )
-            )
+            if result.evaluation_only:
+                debug_title = "EQUIPOS PREASIGNADOS EVALUADOS"
+            elif isinstance(result, GlobalReportResult):
+                debug_title = "EQUIPOS GLOBAL"
+                if self.legacy_console or result.optimality_proven:
+                    debug_title = "EQUIPOS ÓPTIMOS GLOBAL"
+            else:
+                debug_title = "EQUIPOS OPTIMIZADOS"
 
             print_team_debug(
                 teams=result.teams,

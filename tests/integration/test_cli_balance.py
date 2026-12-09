@@ -1,12 +1,10 @@
 import os
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 import cs2_balancer_cli as cli
 from application.balancing_application import BalancingApplication
-from configuration.application_config import ApplicationConfig
 from importers import balance_source
 
 ARGS = [
@@ -66,14 +64,6 @@ def offline(monkeypatch, tmp_path):
 def test_offline_results(monkeypatch, mode, assigned, incumbent):
     source = write_roster((1, 1, 2, 2)) if assigned else write_roster()
     original = source.read_bytes()
-    defaults = ApplicationConfig.production_defaults()
-    if not incumbent:
-        defaults = replace(
-            defaults, global_search=replace(defaults.global_search, use_incumbent=False)
-        )
-    monkeypatch.setattr(
-        ApplicationConfig, "production_defaults", classmethod(lambda cls: defaults)
-    )
     run = BalancingApplication.run
     results = []
 
@@ -86,6 +76,8 @@ def test_offline_results(monkeypatch, mode, assigned, incumbent):
     args = ARGS + ["--output", "reports/custom.html", "--title", "Offline LAN"]
     if mode:
         args += ["--mode", mode]
+    if not incumbent:
+        args.append("--global-no-incumbent")
     assert cli.main(args) == 0
     (result,) = results
     assert result.evaluation_only is assigned
@@ -163,7 +155,7 @@ def test_html_destination_link_cannot_modify_csv(capsys):
     ],
 )
 def test_toml_balance_from_other_directory(
-    mode, assigned, nodes, incumbent, monkeypatch
+    mode, assigned, nodes, incumbent, monkeypatch, capsys
 ):
     event = Path("event")
     event.mkdir()
@@ -173,7 +165,7 @@ def test_toml_balance_from_other_directory(
     path.write_text(
         'schema_version=1\n[balance]\nsource="csv"\ninput="stats.csv"\n'
         'output="report.html"\nteams=2\nteam_size=2\nmode="global"\ntitle="Local LAN"\n'
-        f"[global]\nmaximum_nodes={nodes}\nuse_incumbent={str(incumbent).lower()}"
+        f"[global]\nmaximum_nodes=1000\nuse_incumbent={str(not incumbent).lower()}"
     )
     results = []
     run = BalancingApplication.run
@@ -184,7 +176,9 @@ def test_toml_balance_from_other_directory(
         return result
 
     monkeypatch.setattr(BalancingApplication, "run", observe)
-    assert cli.main(["balance", "--config", str(path), "--mode", mode]) == 0
+    flag = "--global-use-incumbent" if incumbent else "--global-no-incumbent"
+    assert cli.main(["balance", "--config", str(path), "--mode", mode,
+                     "--global-max-nodes", str(nodes), flag]) == 0
     (result,) = results
     assert result.evaluation_only is assigned
     assert result.metadata["optimization_mode"] == (None if assigned else mode)
@@ -192,6 +186,10 @@ def test_toml_balance_from_other_directory(
         assert (result.initial_score is None) is (not incumbent)
         assert result.stopped_by_limit is (nodes == 1)
         assert result.optimality_proven is (nodes != 1)
+        assert result.proof_certificate.optimality_proven is (nodes != 1)
+        headings = capsys.readouterr().out.splitlines()
+        assert ("EQUIPOS ÓPTIMOS GLOBAL" in headings) is (nodes != 1)
+        assert ("EQUIPOS GLOBAL" in headings) is (nodes == 1)
     html = (event / "report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("Local LAN", "Player0", "Player3"))
 

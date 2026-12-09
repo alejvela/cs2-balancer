@@ -113,7 +113,8 @@ def test_installed_wheel_console_script(tmp_path):
     subprocess.run([command, "balance", "--config", "event/lan.toml"], cwd=work, env=env, check=True)
     html = (event / "report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("TOML LAN", "Alpha", "Bravo"))
-    invocation = [command, "balance", "--config", "event/lan.toml", "--output", "new report.txt"]
+    invocation = [command, "balance", "--config", "event/lan.toml", "--output", "new report.txt",
+                  "--mode", "global", "--global-use-incumbent", "--global-max-nodes", "1"]
     subprocess.run(invocation, cwd=work, env=env, check=True)
     target = work / "new report.html"
     original = target.read_bytes()

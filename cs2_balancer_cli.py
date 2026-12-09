@@ -8,13 +8,6 @@ from importlib import metadata
 from pathlib import Path
 
 
-def _positive_int(value: str) -> int:
-    number = int(value)
-    if number < 1:
-        raise argparse.ArgumentTypeError("expected a positive integer")
-    return number
-
-
 def _balance(config, path, overwrite) -> int:
     from application.artifact_publisher import ArtifactError, ArtifactPublisher
     from application.balance_validation import RosterValidationError
@@ -65,9 +58,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     balance.add_argument(
         "--mode", choices=["fast", "stable", "global"], help="optimization mode"
     )
-    balance.add_argument("--teams", type=_positive_int, help="number of teams")
-    balance.add_argument("--team-size", type=_positive_int, help="players per team")
+    balance.add_argument("--teams", type=int, help="number of teams")
+    balance.add_argument("--team-size", type=int, help="players per team")
     balance.add_argument("--title", help="HTML report title")
+    incumbent = balance.add_mutually_exclusive_group()
+    incumbent.add_argument(
+        "--global-use-incumbent", dest="use_incumbent", action="store_const",
+        const=True, help="start GLOBAL with an incumbent solution",
+    )
+    incumbent.add_argument(
+        "--global-no-incumbent", dest="use_incumbent", action="store_const",
+        const=False, help="start GLOBAL without an incumbent solution",
+    )
+    balance.add_argument("--global-max-nodes", dest="maximum_nodes", type=int,
+                         metavar="N", help="maximum nodes visited by GLOBAL")
+    balance.add_argument("--global-max-evaluations", dest="maximum_evaluations", type=int,
+                         metavar="N", help="maximum complete solutions evaluated by GLOBAL")
+    balance.add_argument("--global-max-seconds", dest="maximum_elapsed_seconds", type=float,
+                         metavar="SECONDS", help="elapsed time budget for GLOBAL")
     commands.add_parser(
         "tournament-report",
         help="Generate a tournament report.",
