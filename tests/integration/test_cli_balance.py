@@ -155,7 +155,7 @@ def test_html_destination_link_cannot_modify_csv(capsys):
     ],
 )
 def test_toml_balance_from_other_directory(
-    mode, assigned, nodes, incumbent, monkeypatch
+    mode, assigned, nodes, incumbent, monkeypatch, capsys
 ):
     event = Path("event")
     event.mkdir()
@@ -187,6 +187,9 @@ def test_toml_balance_from_other_directory(
         assert result.stopped_by_limit is (nodes == 1)
         assert result.optimality_proven is (nodes != 1)
         assert result.proof_certificate.optimality_proven is (nodes != 1)
+        headings = capsys.readouterr().out.splitlines()
+        assert ("EQUIPOS ÓPTIMOS GLOBAL" in headings) is (nodes != 1)
+        assert ("EQUIPOS GLOBAL" in headings) is (nodes == 1)
     html = (event / "report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("Local LAN", "Player0", "Player3"))
 

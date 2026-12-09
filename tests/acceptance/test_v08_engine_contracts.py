@@ -123,10 +123,11 @@ def test_documented_migration_example():
 
 
 @pytest.mark.parametrize(
-    "mode,use_incumbent",
-    [(mode, True) for mode in OptimizationMode] + [(OptimizationMode.GLOBAL, False)],
+    "mode,use_incumbent,nodes",
+    [(mode, True, None) for mode in OptimizationMode]
+    + [(OptimizationMode.GLOBAL, False, None), (OptimizationMode.GLOBAL, True, 1)],
 )
-def test_python_main_csv_engine_report_subprocess(tmp_path, mode, use_incumbent):
+def test_python_main_csv_engine_report_subprocess(tmp_path, mode, use_incumbent, nodes):
     """Run the literal script; sitecustomize only supplies offline typed config."""
     repo = Path(__file__).resolve().parents[2]
     source = tmp_path / "stats.csv"
@@ -142,7 +143,8 @@ def test_python_main_csv_engine_report_subprocess(tmp_path, mode, use_incumbent)
         "from tests.acceptance.test_v08_engine_contracts import acceptance_config\n"
         "from configuration.application_config import ApplicationConfig\n"
         "from optimizer.modes.optimization_mode import OptimizationMode\n"
-        f"config = acceptance_config(OptimizationMode({mode.value!r}), use_incumbent={use_incumbent!r})\n"
+        f"config = acceptance_config(OptimizationMode({mode.value!r}), use_incumbent={use_incumbent!r}, maximum_nodes={nodes!r})\n"
+        "config = replace(config, debug_final_teams=True)\n"
         f"config = replace(config, paths=replace(config.paths, generated_stats=Path({str(source)!r}), output_report=Path({str(destination)!r})))\n"
         "ApplicationConfig.production_defaults = classmethod(lambda cls: config)\n",
         encoding="utf-8",
@@ -156,6 +158,10 @@ def test_python_main_csv_engine_report_subprocess(tmp_path, mode, use_incumbent)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert not completed.stderr
     assert mode.value.upper() in completed.stdout
+    if mode is OptimizationMode.GLOBAL:
+        assert "EQUIPOS ÓPTIMOS GLOBAL" in completed.stdout.splitlines()
+        if nodes == 1:
+            assert "Óptimo demostrado:      NO" in completed.stdout
     html = destination.read_text(encoding="utf-8")
     assert '<!DOCTYPE html>' in html
     assert 'data-report-mode="optimized"' in html

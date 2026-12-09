@@ -67,7 +67,7 @@ __all__ = [
 def main() -> int:
     """Run the legacy defaults and translate operator-facing failures."""
     try:
-        BalanceWorkflow().run(ApplicationConfig.production_defaults())
+        BalanceWorkflow(legacy_console=True).run(ApplicationConfig.production_defaults())
         return 0
 
     except FileNotFoundError as error:
