@@ -12,9 +12,14 @@ def _balance(config, path, overwrite) -> int:
     from application.artifact_publisher import ArtifactError, ArtifactPublisher
     from application.balance_validation import RosterValidationError
     from application.balance_workflow import BalanceWorkflow
+    from application.faceit_balance import FaceitImportError, run_online_balance
+    from importers.balance_source import MissingFaceitCredential
     from importers.csstats_importer import CsvImportError
 
     try:
+        if config.faceit.run_import:
+            run_online_balance(config, path, overwrite)
+            return 0
         protected = {
             "input CSV": config.paths.generated_stats,
             "source roster": config.paths.source_players,
@@ -25,6 +30,8 @@ def _balance(config, path, overwrite) -> int:
         with ArtifactPublisher(config.paths.output_report, protected, overwrite).stage() as artifact:
             BalanceWorkflow(artifact).run(config)
     except (
+        FaceitImportError,
+        MissingFaceitCredential,
         ArtifactError,
         OSError,
         ValueError,
@@ -51,9 +58,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         allow_abbrev=False,
     )
     balance.add_argument("--config", type=Path, help="explicit versioned TOML file")
-    balance.add_argument("--overwrite", action="store_true", default=False, help="replace an existing HTML report")
-    balance.add_argument("--source", choices=["csv"], help="local roster source")
-    balance.add_argument("--input", help="player statistics CSV")
+    balance.add_argument("--overwrite", action="store_true", default=False, help="replace existing output files")
+    balance.add_argument("--source", choices=["csv", "faceit"], help="player data source")
+    balance.add_argument("--input", help="statistics CSV or initial FACEIT roster")
+    balance.add_argument("--stats-output", help="destination for generated FACEIT statistics")
     balance.add_argument("--output", help="HTML report path")
     balance.add_argument(
         "--mode", choices=["fast", "stable", "global"], help="optimization mode"
@@ -84,7 +92,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     try:
-        args = parser.parse_args(argv)
+        args, unknown = parser.parse_known_args(argv)
+        if unknown:
+            # Unsupported arguments may contain credentials. Do not echo their values.
+            parser.error("unrecognized arguments (see --help)")
         if args.version and args.command is None:
             try:
                 version = metadata.version("cs2-balancer")

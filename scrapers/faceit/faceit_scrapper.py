@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -189,6 +189,9 @@ class FaceitScraper:
     def scrape(
         self,
         source: str | Path,
+        *,
+        expected_count: int | None = None,
+        row_error: Callable[[Exception], str] | None = None,
     ) -> list[PlayerRecord]:
         """
         Lee el CSV de entrada y genera un PlayerRecord por jugador.
@@ -214,6 +217,9 @@ class FaceitScraper:
         rows = self._read_csv(
             source_path
         )
+
+        if expected_count is not None and len(rows) != expected_count:
+            raise ValueError(f"Expected {expected_count} roster rows, found {len(rows)}.")
 
         if not rows:
             raise ValueError(
@@ -323,6 +329,7 @@ class FaceitScraper:
                 ValueError,
                 RuntimeError,
             ) as error:
+                message = row_error(error) if row_error else str(error)
                 error_information = {
                     "row": row_number,
                     "nick": requested_nickname,
@@ -331,7 +338,7 @@ class FaceitScraper:
                     "role": role,
                     "seed": seed,
                     "team_number": team_number,
-                    "error": str(error),
+                    "error": message,
                 }
 
                 self._errors.append(
@@ -348,7 +355,7 @@ class FaceitScraper:
                 records.append(
                     PlayerRecord.failed(
                         nickname=requested_nickname,
-                        error=str(error),
+                        error=message,
                         source="FACEIT",
                         seed=seed,
                         team_number=team_number,

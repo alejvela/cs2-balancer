@@ -124,3 +124,20 @@ def test_installed_wheel_console_script(tmp_path):
     subprocess.run([*invocation, "--overwrite", "--title", "Replacement"], cwd=work, env=env, check=True)
     replaced = target.read_text(encoding="utf-8")
     assert "Replacement" in replaced and replaced.rstrip().endswith("</html>")
+
+    # Install only the HTTP double into the subprocess import path, outside the checkout.
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    double = Path(__file__).with_name("faceit_http_double.py").read_text(encoding="utf-8")
+    (hooks / "sitecustomize.py").write_text(
+        double + "\nimport requests\nrequests.Session.request = faceit_request\n", encoding="utf-8"
+    )
+    (work / "roster.csv").write_text("Nick,Team\nA,1\nB,2\n")
+    subprocess.run(
+        [command, "balance", "--source", "faceit", "--input", "roster.csv",
+         "--stats-output", "generated.csv", "--output", "online.html",
+         "--teams", "2", "--team-size", "1"],
+        cwd=work, env=dict(env, PYTHONPATH=str(hooks), FACEIT_API_KEY="test-only-token"), check=True,
+    )
+    assert "FACEIT" in (work / "generated.csv").read_text(encoding="utf-8-sig")
+    assert (work / "online.html").read_text(encoding="utf-8").rstrip().endswith("</html>")

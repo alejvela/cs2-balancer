@@ -1,4 +1,4 @@
-"""Filesystem publication policy for operator-generated HTML reports."""
+"""Filesystem publication policy for operator-generated reports and CSVs."""
 
 import os
 import stat
@@ -56,10 +56,14 @@ class ArtifactPublisher:
     def _check(self, destination):
         for candidate in {self.requested, destination}:
             identity = _stat(candidate)
+            resolved = candidate.resolve()
             for label, path in self.protected.items():
                 protected = _stat(path)
-                if candidate.resolve() == path.resolve() or (
-                    identity and protected and os.path.samestat(identity, protected)
+                protected_path = path.resolve()
+                if (
+                    resolved.is_relative_to(protected_path)
+                    or protected_path.is_relative_to(resolved)
+                    or (identity and protected and os.path.samestat(identity, protected))
                 ):
                     raise ArtifactCollision(
                         f"{candidate} refers to the {label}: {path}"
@@ -74,13 +78,13 @@ class ArtifactPublisher:
                 )
 
     @contextmanager
-    def stage(self):
-        destination = html_path(self.requested)
+    def stage(self, *, csv=False):
+        destination = self.requested if csv else html_path(self.requested)
         with _filesystem_errors(destination):
             self._check(destination)
             destination.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(
-                dir=destination.parent, suffix=".html", delete=False
+                dir=destination.parent, suffix=".csv" if csv else ".html", delete=False
             ) as file:
                 temporary = Path(file.name)
         try:
@@ -99,6 +103,10 @@ class StagedArtifact:
     def export(self, exporter, result):
         with _filesystem_errors(self.destination):
             exporter.export(result=result, output=self.temporary)
+        return self.publish()
+
+    def publish(self):
+        with _filesystem_errors(self.destination):
             self.policy._check(self.destination)
             if self.policy.overwrite:
                 os.replace(self.temporary, self.destination)

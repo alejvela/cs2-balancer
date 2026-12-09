@@ -51,6 +51,10 @@ class BalanceWorkflow:
             players_file
         )
         validate_players(players, config.event.expected_player_count)
+        return self.run_players(config, players_file, players)
+
+    def run_players(self, config, players_file, players):
+        """Balance validated players from this run's import."""
         if config.debug_players:
             print_players_debug(players)
 

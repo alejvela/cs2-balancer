@@ -31,7 +31,7 @@ def test_help(argv, text, capsys):
         (["tournament-report", "--input", "data.csv"], "unrecognized arguments"),
         (["balance"], "--source"),
         (["balance", "--source", "csv"], "--input"),
-        (["balance", "--source", "faceit"], "invalid choice"),
+        (["balance", "--source", "unknown"], "invalid choice"),
         (["tournament-report"], "tournament-report is not available yet"),
     ],
 )
