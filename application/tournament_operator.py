@@ -1,5 +1,6 @@
 """Operator acceptance and publication policy for tournament reports."""
 
+import os
 from pathlib import Path
 
 from application.artifact_publisher import ArtifactPublisher
@@ -59,7 +60,9 @@ def run_report(args, document):
     ):
         protected[str(path)] = path
     # Also protect the lexical root when an internal symlink points outside it.
-    if Path(args.output).absolute().is_relative_to(imported.root.absolute()):
+    if Path(os.path.abspath(args.output)).is_relative_to(
+        os.path.abspath(imported.root)
+    ):
         raise TournamentDiagnostic(Diagnostic.ARTIFACT_COLLISION)
     policy = ArtifactPublisher(args.output, protected, args.overwrite)
     with policy.stage() as artifact:

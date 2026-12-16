@@ -179,3 +179,31 @@ def test_failed_export_preserves_original(
         and "secret" not in err
     )
     assert output.read_bytes() == b"old" and set(tmp_path.iterdir()) == {root, output}
+
+
+def test_relative_output_outside_tournament(tmp_path, capsys):
+    root = tmp_path / "lan"
+    write_map(root / "A" / "1.csv")
+    code, doc, _ = invoke(
+        root, root / ".." / "result.html", "--best-of", "A=1", capsys=capsys
+    )
+    assert (
+        code == 0
+        and Path(doc["artifacts"]["html"]).resolve() == tmp_path / "result.html"
+    )
+
+
+def test_invalid_only_preserves_existing_report(tmp_path, capsys):
+    root = tmp_path / "lan"
+    series = root / "bad"
+    series.mkdir(parents=True)
+    (series / "map.csv").write_text("private-column\nprivate-value\n")
+    output = tmp_path / "report.html"
+    output.write_bytes(b"previous")
+    code, doc, err = invoke(
+        root, output, "--allow-partial", "--overwrite", capsys=capsys
+    )
+    assert code == 3 and doc["result"]["invalid_files"] == 1
+    assert doc["error"]["identifier"] == "NO_VALID_MAPS" and doc["artifacts"] == {}
+    assert "private" not in err + json.dumps(doc)
+    assert output.read_bytes() == b"previous"
