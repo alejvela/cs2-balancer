@@ -48,9 +48,9 @@ class BalanceWorkflow:
 
     def run(self, config: ApplicationConfig) -> BaseReportResult:
         players_file = resolve_players_file(config)
-        players = CssStatsImporter(strict=config.event.importer_strict).load(
-            players_file
-        )
+        players = CssStatsImporter(
+            strict=config.event.importer_strict, operator_input=self.artifact is not None
+        ).load(players_file)
         validate_players(players, config.event.expected_player_count)
         return self.run_players(config, players_file, players)
 

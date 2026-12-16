@@ -282,6 +282,8 @@ class CssStatsImporter:
         self,
         strict: bool = True,
         encoding: str = "utf-8-sig",
+        *,
+        operator_input: bool = False,
     ) -> None:
         if not isinstance(
             strict,
@@ -307,6 +309,7 @@ class CssStatsImporter:
             )
 
         self._strict = strict
+        self._operator_input = operator_input
         self._encoding = normalized_encoding
         self._errors: list[dict[str, Any]] = []
 
@@ -411,7 +414,9 @@ class CssStatsImporter:
                     player
                 )
 
-            except RosterDataError as error:
+            except (ValueError, RuntimeError, TypeError) as error:
+                if self._operator_input and not isinstance(error, RosterDataError):
+                    raise
                 error_information = {
                     "row": row_number,
                     "nick": self._find_value(
@@ -1105,13 +1110,16 @@ class CssStatsImporter:
                 **constructor_arguments
             )
 
-        except ValueError as error:
+        except Exception as error:
+            if self._operator_input and not isinstance(error, ValueError):
+                raise
             nickname = values.get(
                 "nick",
                 "Unknown",
             )
 
-            raise RosterDataError(
+            error_type = RosterDataError if self._operator_input else RuntimeError
+            raise error_type(
                 f"Player constructor failed for "
                 f"'{nickname}' at row {row_number}. "
                 f"Arguments: "
@@ -1327,7 +1335,7 @@ class CssStatsImporter:
             reader = csv.DictReader(
                 file,
                 dialect=dialect,
-                strict=self._strict,
+                strict=self._operator_input,
             )
 
             if not reader.fieldnames:

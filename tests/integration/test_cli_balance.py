@@ -329,3 +329,18 @@ def test_nonfinite_json_becomes_internal_error(monkeypatch, capsys):
         evaluation_only=False, final_score=float("nan"), initial_score=None))
     assert cli.main([*ARGS, "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["error"]["identifier"] == "INTERNAL_ERROR"
+
+def test_malformed_csv_is_invalid_input(capsys):
+    Path("stats.csv").write_text('Nick,SteamID,ELO,KD\n"unclosed,A,1500,1.0\n')
+    assert cli.main([*ARGS, "--json", "--quiet"]) == 3
+    out, err = capsys.readouterr()
+    assert json.loads(out)["error"]["identifier"] == "INVALID_ROSTER"
+    assert "INVALID_ROSTER" in err
+
+
+def test_invalid_toml_key_does_not_leak(capsys):
+    Path("config.toml").write_text('schema_version=1\n"secret-token"=42')
+    assert cli.main([*ARGS, "--config", "config.toml", "--json"]) == 2
+    out, err = capsys.readouterr()
+    assert json.loads(out)["error"]["identifier"] == "INVALID_CONFIGURATION"
+    assert "secret-token" not in err + out

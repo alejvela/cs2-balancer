@@ -202,3 +202,16 @@ def test_publication_failure(destination, monkeypatch, capsys):
         "roster.csv",
         "stats.csv",
     ]
+
+def test_invalid_external_response(monkeypatch, capsys):
+    def invalid(*args, **kwargs):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{"detail":"test-only-token"}'
+        return response
+
+    monkeypatch.setattr(requests.Session, "request", invalid)
+    assert main([*ARGS, "--json", "--quiet"]) == 6
+    out, err = capsys.readouterr()
+    assert json.loads(out)["error"]["identifier"] == "FACEIT_SERVICE_FAILURE"
+    assert "test-only-token" not in out + err

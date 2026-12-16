@@ -104,7 +104,7 @@ def _import_players(config, statistics, diagnostics, published):
                 f"Invalid FACEIT roster: {len(failed)} failed player(s). See {diagnostics.destination}"
             )
         CsvScraperExporter(include_errors=False).export(records, statistics.temporary)
-        players = CssStatsImporter(strict=config.event.importer_strict).load(
+        players = CssStatsImporter(strict=config.event.importer_strict, operator_input=True).load(
             statistics.temporary
         )
         validate_players(players, config.event.expected_player_count)

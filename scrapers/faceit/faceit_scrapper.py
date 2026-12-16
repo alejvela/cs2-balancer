@@ -215,9 +215,7 @@ class FaceitScraper:
 
         self._errors.clear()
 
-        rows = self._read_csv(
-            source_path
-        )
+        rows = self._read_csv(source_path, strict_csv=row_error is not None)
 
         if expected_count is not None and len(rows) != expected_count:
             raise RosterDataError(f"Expected {expected_count} roster rows, found {len(rows)}.")
@@ -628,6 +626,8 @@ class FaceitScraper:
     def _read_csv(
         self,
         source: Path,
+        *,
+        strict_csv: bool = False,
     ) -> list[dict[str, Any]]:
         """
         Lee el CSV detectando coma, punto y coma o tabulador.
@@ -655,6 +655,7 @@ class FaceitScraper:
             reader = csv.DictReader(
                 file,
                 dialect=dialect,
+                strict=strict_csv,
             )
 
             if not reader.fieldnames:
