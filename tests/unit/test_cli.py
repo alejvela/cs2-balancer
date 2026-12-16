@@ -28,11 +28,11 @@ def test_help(argv, text, capsys):
             ["balance", "--source", "csv", "--input", "a.csv", "--he"],
             "unrecognized arguments",
         ),
-        (["tournament-report", "--input", "data.csv"], "unrecognized arguments"),
+        (["tournament-report", "--input", "data.csv"], "--output"),
         (["balance"], "--source"),
         (["balance", "--source", "csv"], "--input"),
         (["balance", "--source", "unknown"], "invalid choice"),
-        (["tournament-report"], "tournament-report is not available yet"),
+        (["tournament-report"], "--tournament-id"),
     ],
 )
 def test_usage_errors(argv, message, capsys):

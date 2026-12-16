@@ -194,3 +194,33 @@ conservan y se escapan. Los mensajes técnicos originales del importador se
 mantienen para trazabilidad, precedidos de contexto y encabezados españoles.
 Las pruebas fijan etiquetas representativas y descartan los antiguos
 encabezados ingleses sin depender de una instantánea de todas las frases.
+
+## Operator CLI
+
+```sh
+cs2-balancer tournament-report --input ./tournament --output ./reports/lan.html --tournament-id lan-2026 --best-of opening=1 --best-of semifinal=3 --best-of final=5 --json
+```
+
+Supply one exact folder name per BestOf declaration. Names are case-sensitive.
+The supported limits are 1, 3 and 5. Duplicate declarations and unknown names
+are usage errors. The tournament identifier, input root and output are required.
+
+| Import outcome | Publish HTML | Status | Exit |
+| --- | --- | --- | --- |
+| Valid maps without invalid files or series issues | Yes | success | 0 |
+| Valid maps with invalid files or series issues | Yes | partial | 4 |
+| Same partial import with --allow-partial | Yes | partial | 0 |
+| Zero valid maps, including with --allow-partial | No | error | 3 |
+
+Skipped duplicates and empty folders are informational. Valid maps from pending
+series participate in global rankings and merits. The HTML retains the full
+import diagnostics. JSON v1 reports valid_maps, accepted_series, invalid_files,
+duplicates and series_issues under result. artifacts.html identifies the published
+file. Errors have a stable identifier, code and sanitized message. A rejected
+partial includes both the published path and PARTIAL_RESULT_NOT_ACCEPTED.
+
+Use --json for one document on stdout, --quiet to suppress the human summary,
+and --verbose for progress on stderr. Place the destination outside the input
+tree. Use --overwrite to replace an existing report. Publication stages the
+complete file beside the destination before replacing it. The Python API above
+retains its original overwrite behavior.

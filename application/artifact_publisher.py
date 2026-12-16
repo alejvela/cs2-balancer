@@ -105,6 +105,12 @@ class StagedArtifact:
             exporter.export(result=result, output=self.temporary)
         return self.publish()
 
+    def write(self, export, report):
+        """Write a report to staging before publishing the complete file."""
+        with _filesystem_errors(self.destination):
+            export(report, self.temporary)
+        return self.publish()
+
     def publish(self):
         with _filesystem_errors(self.destination):
             self.policy._check(self.destination)

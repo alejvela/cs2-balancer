@@ -29,6 +29,19 @@ class Diagnostic(Enum):
         ExitCode.USAGE_OR_CONFIGURATION_ERROR,
         "Set FACEIT_API_KEY.",
     )
+    INVALID_BEST_OF = (
+        ExitCode.USAGE_OR_CONFIGURATION_ERROR,
+        "Invalid or unknown series BestOf declaration.",
+    )
+    INVALID_TOURNAMENT_DIRECTORY = (
+        ExitCode.INVALID_INPUT,
+        "Tournament input must be an existing directory.",
+    )
+    NO_VALID_MAPS = ExitCode.INVALID_INPUT, "Tournament has no valid maps."
+    PARTIAL_RESULT_NOT_ACCEPTED = (
+        ExitCode.PARTIAL_RESULT_NOT_ACCEPTED,
+        "Partial report published. Use --allow-partial to accept it.",
+    )
     INVALID_ROSTER = ExitCode.INVALID_INPUT, "Invalid roster or player statistics."
     FACEIT_AUTH_FAILURE = (
         ExitCode.FACEIT_AUTH_ERROR,
