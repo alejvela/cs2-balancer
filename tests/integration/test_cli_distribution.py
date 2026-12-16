@@ -84,7 +84,7 @@ def test_installed_wheel_console_script(tmp_path):
         (["tournament-report", "--help"], 0, "Generate a tournament report"),
         ([], 2, "usage:"),
         (["balance"], 2, "--source"),
-        (["tournament-report"], 2, "not available yet"),
+        (["tournament-report"], 2, "--tournament-id"),
         (["other"], 2, "invalid choice"),
         (["--ver"], 2, "unrecognized arguments"),
     ):
@@ -145,3 +145,14 @@ def test_installed_wheel_console_script(tmp_path):
     )
     assert "FACEIT" in (work / "generated.csv").read_text(encoding="utf-8-sig")
     assert (work / "online.html").read_text(encoding="utf-8").rstrip().endswith("</html>")
+
+    series = work / "lan" / "opening"
+    series.mkdir(parents=True)
+    (series / "map.csv").write_bytes((ROOT / "tests/fixtures/match_data_map0_1.csv").read_bytes())
+    tournament = [command, "tournament-report", "--input", "lan", "--output", "lan.html",
+                  "--tournament-id", "wheel", "--quiet", "--json"]
+    partial = subprocess.run(tournament, cwd=work, env=env, capture_output=True, text=True)
+    assert partial.returncode == 4 and json.loads(partial.stdout)["status"] == "partial"
+    complete = subprocess.run([*tournament, "--best-of", "opening=1", "--overwrite"],
+                              cwd=work, env=env, capture_output=True, text=True, check=True)
+    assert json.loads(complete.stdout)["result"]["accepted_series"] == 1 and not complete.stderr

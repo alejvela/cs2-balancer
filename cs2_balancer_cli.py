@@ -187,15 +187,47 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="SECONDS",
         help="elapsed time budget for GLOBAL",
     )
-    commands.add_parser(
+    tournament = commands.add_parser(
         "tournament-report",
+        exit_on_error=False,
         help="Generate a tournament report.",
         description="Generate a tournament report.",
         allow_abbrev=False,
     )
 
+    tournament.add_argument(
+        "--input", type=Path, required=True, help="tournament root directory"
+    )
+    tournament.add_argument(
+        "--output", type=Path, required=True, help="report path outside the tournament"
+    )
+    tournament.add_argument(
+        "--tournament-id", required=True, help="explicit tournament identifier"
+    )
+    tournament.add_argument("--title", default="CS2 LAN \u00b7 Informe del torneo")
+    tournament.add_argument(
+        "--best-of", action="append", default=[], metavar="SERIES=N"
+    )
+    tournament.add_argument(
+        "--allow-partial", action="store_true", help="accept a published partial report"
+    )
+    tournament.add_argument(
+        "--overwrite", action="store_true", help="replace an existing report"
+    )
+    tournament.add_argument(
+        "--json", action="store_true", help="write one operational JSON document"
+    )
+    verbosity = tournament.add_mutually_exclusive_group()
+    verbosity.add_argument("--quiet", action="store_true", help="suppress progress")
+    verbosity.add_argument(
+        "--verbose", action="store_true", help="include diagnostic progress"
+    )
+
     argv = list(sys.argv[1:] if argv is None else argv)
-    json_output = "balance" in argv and "--json" in argv
+    command = next(
+        (token for token in argv if token in {"balance", "tournament-report"}), None
+    )
+    json_output = command is not None and "--json" in argv
     document = dict(
         schema_version=1,
         command="balance",
@@ -206,6 +238,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         result=None,
         artifacts={},
     )
+    if command == "tournament-report":
+        document = dict(schema_version=1, command=command, status="error", artifacts={})
     detail = None
     try:
         args, unknown = parser.parse_known_args(argv)
@@ -255,7 +289,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             if json_output:
                 print(json.dumps(_success(document, config, result), allow_nan=False))
             return ExitCode.SUCCESS
-        parser.error(f"{args.command} is not available yet")
+        from application.tournament_operator import TournamentDiagnostic, run_report
+
+        if args.verbose:
+            print(
+                "Importing tournament folders and validating series metadata.",
+                file=sys.stderr,
+            )
+        try:
+            run_report(args, document)
+        except TournamentDiagnostic as error:
+            diagnostic = error.diagnostic
+        else:
+            if document["status"] == "partial":
+                print(
+                    "Partial tournament report accepted. See HTML diagnostics.",
+                    file=sys.stderr,
+                )
+            if args.json:
+                print(json.dumps(document, allow_nan=False))
+            elif not args.quiet:
+                print(
+                    f"Published {document['status']} report: {document['artifacts']['html']}"
+                )
+            return ExitCode.SUCCESS
     except KeyboardInterrupt:
         diagnostic = Diagnostic.INTERRUPTED
     except SystemExit as exit_status:
@@ -263,6 +320,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except argparse.ArgumentError as error:
         diagnostic = Diagnostic.INVALID_ARGUMENT
         detail = f"invalid choice or incompatible value for {error.argument_name or 'command'}"
+        if command == "tournament-report" and error.argument_name is None:
+            detail = "Check required arguments --input, --output and --tournament-id."
     except UsageError as error:
         diagnostic = Diagnostic.INVALID_ARGUMENT
         detail = str(error)
@@ -281,7 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if diagnostic in (Diagnostic.INVALID_ARGUMENT, Diagnostic.INVALID_CONFIGURATION):
         parser.print_usage(sys.stderr)
     print(
-        f"cs2-balancer balance: error: {diagnostic.name}: {error_data['message']}",
+        f"cs2-balancer {command or 'balance'}: error: {diagnostic.name}: {error_data['message']}",
         file=sys.stderr,
     )
     if json_output:
