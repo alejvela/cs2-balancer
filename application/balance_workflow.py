@@ -41,7 +41,8 @@ def create_run_metadata(
 class BalanceWorkflow:
     """Run one configured balance and publish its reports."""
 
-    def __init__(self, artifact: StagedArtifact | None = None, *, legacy_console: bool = False):
+    def __init__(self, artifact: StagedArtifact | None = None, *, legacy_console: bool = False, console: bool = True):
+        self.console = console
         self.artifact = artifact
         self.legacy_console = legacy_console
 
@@ -55,7 +56,7 @@ class BalanceWorkflow:
 
     def run_players(self, config, players_file, players):
         """Balance validated players from this run's import."""
-        if config.debug_players:
+        if self.console and config.debug_players:
             print_players_debug(players)
 
         request = BalancingRequest(
@@ -70,8 +71,9 @@ class BalanceWorkflow:
         validate_result(result, players, config)
         # Mode is determined by the application, never by bootstrap.
         result.metadata["mode"] = result.mode.value
-        print_mode(result.mode, config)
-        if config.debug_final_teams:
+        if self.console:
+            print_mode(result.mode, config)
+        if self.console and config.debug_final_teams:
             if result.evaluation_only:
                 debug_title = "EQUIPOS PREASIGNADOS EVALUADOS"
             elif isinstance(result, GlobalReportResult):
@@ -91,9 +93,10 @@ class BalanceWorkflow:
             exported_path = reporting.exporter.export(result=result, output=config.paths.output_report)
         else:
             exported_path = self.artifact.export(reporting.exporter, result)
-        print_result(result=result, scoring_model=reporting.scoring_model)
-        if isinstance(result, GlobalReportResult):
-            print_global_optimization(result)
-        print_objective_breakdown(result)
-        print_report_path(exported_path)
+        if self.console:
+            print_result(result=result, scoring_model=reporting.scoring_model)
+            if isinstance(result, GlobalReportResult):
+                print_global_optimization(result)
+            print_objective_breakdown(result)
+            print_report_path(exported_path)
         return result

@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -115,12 +116,12 @@ def test_invalid_roster(case, capsys):
         write_roster((1, "", 2, 2))
     elif case == "invalid-team":
         write_roster((1, 1, 2, 3))
-    assert cli.main(ARGS) == 1
+    assert cli.main(ARGS) == (7 if case == "missing" else 3)
     assert "cs2-balancer balance:" in capsys.readouterr().err
     assert not Path("output/lan_report.html").exists()
 
 
-def test_interrupt_and_unexpected_failure(monkeypatch):
+def test_interrupt_and_unexpected_failure(monkeypatch, capsys):
     def interrupt(*args):
         raise KeyboardInterrupt
 
@@ -131,16 +132,18 @@ def test_interrupt_and_unexpected_failure(monkeypatch):
         raise RuntimeError("internal failure")
 
     monkeypatch.setattr("application.balance_workflow.BalanceWorkflow.run", fail)
-    with pytest.raises(RuntimeError, match="internal failure"):
-        cli.main(ARGS)
+    assert cli.main([*ARGS, "--json"]) == 1
+    out, err = capsys.readouterr()
+    assert json.loads(out)["error"]["identifier"] == "INTERNAL_ERROR"
+    assert "internal failure" not in err
 
 
 def test_html_destination_link_cannot_modify_csv(capsys):
     source = write_roster()
     original = source.read_bytes()
     os.link(source, "report.html")
-    assert cli.main([*ARGS, "--output", "report"]) == 1
-    assert "input CSV" in capsys.readouterr().err
+    assert cli.main([*ARGS, "--output", "report"]) == 7
+    assert "ARTIFACT_COLLISION" in capsys.readouterr().err
     assert source.read_bytes() == original
 
 
@@ -211,7 +214,7 @@ def test_configuration_errors_before_workflow(content, monkeypatch, capsys):
         "application.balance_workflow.BalanceWorkflow.run",
         lambda *args: pytest.fail("invalid config reached workflow"),
     )
-    assert cli.main(["balance", "--config", str(path)]) == 2
+    assert cli.main(["balance", "--config", str(path)]) == (7 if content is None else 2)
     assert "error:" in capsys.readouterr().err
     assert not list(Path.cwd().rglob("*.html"))
 
@@ -237,6 +240,92 @@ def test_explicit_overwrite_protects_operator_files(protected, monkeypatch, caps
     path.touch()
     original = path.read_bytes()
     monkeypatch.setattr(BalancingApplication, "run", lambda *args: pytest.fail("unexpected optimization"))
-    assert cli.main([*ARGS, "--config", str(config), "--output", protected, "--overwrite"]) == 1
-    assert protected in capsys.readouterr().err.replace("\\", "/")
+    assert cli.main([*ARGS, "--config", str(config), "--output", protected, "--overwrite"]) == 7
+    assert "ARTIFACT_COLLISION" in capsys.readouterr().err
     assert path.read_bytes() == original
+
+@pytest.mark.parametrize(
+    "mode,extra,assigned,stopped",
+    [
+        ("fast", [], False, None),
+        ("stable", [], False, None),
+        ("global", [], False, False),
+        ("global", ["--global-max-nodes", "1"], False, True),
+        ("global", ["--global-no-incumbent"], False, False),
+        ("global", [], True, None),
+    ],
+)
+def test_operational_projection(mode, extra, assigned, stopped, capsys):
+    write_roster((1, 1, 2, 2)) if assigned else write_roster()
+    assert cli.main([*ARGS, "--mode", mode, "--json", *extra]) == 0
+    out, err = capsys.readouterr()
+    document = json.loads(out)
+    assert err and "Player0" not in err + out
+    assert document["schema_version"] == 1
+    assert document["command"] == "balance" and document["status"] == "success"
+    assert document["source"] == "csv"
+    assert document["mode"] == ("preassigned" if assigned else mode)
+    assert document["evaluation_only"] is assigned
+    assert Path(document["artifacts"]["html"]).is_file()
+    summary = document["result"]
+    fields = {"usable", "final_score"}
+    if not assigned:
+        fields.add("initial_score")
+        assert (summary["initial_score"] is None) is ("--global-no-incumbent" in extra)
+    if stopped is not None:
+        fields.update({"optimality_proven", "stopped_by_limit"})
+        assert summary["stopped_by_limit"] is stopped
+        assert summary["optimality_proven"] is (not stopped)
+    assert set(summary) == fields and summary["usable"] is True
+
+
+@pytest.mark.parametrize("verbosity", ["--quiet", "--verbose"])
+@pytest.mark.parametrize("structured", [False, True])
+def test_output_channels(verbosity, structured, capsys):
+    write_roster()
+    args = [*ARGS, verbosity]
+    if structured:
+        args.append("--json")
+    assert cli.main(args) == 0
+    out, err = capsys.readouterr()
+    if structured:
+        assert json.loads(out)["result"]["usable"]
+    else:
+        assert bool(out) is (verbosity == "--verbose")
+    assert bool(err) is (verbosity == "--verbose")
+
+
+@pytest.mark.parametrize("args,code,identifier", [
+    (["--quiet", "--verbose"], 2, "INVALID_ARGUMENT"),
+    (["--unknown", "sensitive-value"], 2, "INVALID_ARGUMENT"),
+    (["--mode", "sensitive-value"], 2, "INVALID_ARGUMENT"),
+    (["--global-max-nodes", "1", "--global-no-incumbent"], 8, "NO_USABLE_RESULT"),
+])
+def test_operational_errors(args, code, identifier, capsys):
+    write_roster()
+    assert cli.main([*ARGS, "--json", *args]) == code
+    out, err = capsys.readouterr()
+    document = json.loads(out)
+    assert document["error"]["identifier"] == identifier
+    assert document["error"]["code"] == code
+    assert document["status"] == "error" and document["result"] is None
+    assert identifier in err and "sensitive-value" not in out + err
+
+
+@pytest.mark.parametrize("failure,expected", [(KeyboardInterrupt, 130), (ValueError, 1)])
+def test_safe_unexpected_error(failure, expected, monkeypatch, capsys):
+    def fail(*args):
+        raise failure("secret-token")
+    monkeypatch.setattr(cli, "_balance", fail)
+    assert cli.main([*ARGS, "--json", "--quiet"]) == expected
+    out, err = capsys.readouterr()
+    assert json.loads(out)["error"]["code"] == expected
+    assert err and "secret-token" not in out + err
+
+
+def test_nonfinite_json_becomes_internal_error(monkeypatch, capsys):
+    from types import SimpleNamespace
+    monkeypatch.setattr(cli, "_balance", lambda *args: SimpleNamespace(
+        evaluation_only=False, final_score=float("nan"), initial_score=None))
+    assert cli.main([*ARGS, "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"]["identifier"] == "INTERNAL_ERROR"

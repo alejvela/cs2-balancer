@@ -14,6 +14,7 @@ from configuration import global_factory
 from configuration.application_config import ApplicationConfig
 from configuration.composition_root import BalancingComposition
 from models.numeric import finite_real
+from models.roster_error import RosterDataError
 from objective.objective_engine import ObjectiveEngine
 from optimizer.global_search.global_optimization_result import GlobalOptimizationResult
 from optimizer.global_search.global_optimizer import GlobalOptimizer
@@ -89,10 +90,10 @@ def create_global_metrics(
         )
 
         if elo is None:
-            raise ValueError(f"{get_player_nickname(player)} no contiene ELO.")
+            raise RosterDataError(f"{get_player_nickname(player)} no contiene ELO.")
 
         if kd is None:
-            raise ValueError(f"{get_player_nickname(player)} no contiene KD.")
+            raise RosterDataError(f"{get_player_nickname(player)} no contiene KD.")
 
         metrics.append(
             GlobalPlayerMetrics(

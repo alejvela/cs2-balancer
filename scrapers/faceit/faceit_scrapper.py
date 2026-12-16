@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from models.roster_error import RosterDataError
 from scrapers.faceit.faceit_api_client import (
     FaceitApiClient,
 )
@@ -219,10 +220,10 @@ class FaceitScraper:
         )
 
         if expected_count is not None and len(rows) != expected_count:
-            raise ValueError(f"Expected {expected_count} roster rows, found {len(rows)}.")
+            raise RosterDataError(f"Expected {expected_count} roster rows, found {len(rows)}.")
 
         if not rows:
-            raise ValueError(
+            raise RosterDataError(
                 "The player CSV does not contain data rows."
             )
 
@@ -477,7 +478,7 @@ class FaceitScraper:
             len(seed_one_players)
             > self._maximum_seed_one_players
         ):
-            raise ValueError(
+            raise RosterDataError(
                 "The number of Seed=1 players exceeds the "
                 "configured maximum. "
                 f"Maximum: {self._maximum_seed_one_players}. "
@@ -535,7 +536,7 @@ class FaceitScraper:
         if not unassigned_rows:
             return
 
-        raise ValueError(
+        raise RosterDataError(
             "Team assignment is incomplete. When using predefined "
             "teams, every player must contain a Team value. "
             f"Assigned rows: {assigned_rows}. "
@@ -558,7 +559,7 @@ class FaceitScraper:
         )
 
         if normalized_event_nick in seen_event_nicks:
-            raise ValueError(
+            raise RosterDataError(
                 f"Duplicated event Nick "
                 f"'{requested_nickname}'."
             )
@@ -574,7 +575,7 @@ class FaceitScraper:
                 normalized_faceit_nickname
                 in seen_faceit_nicknames
             ):
-                raise ValueError(
+                raise RosterDataError(
                     f"Duplicated FaceitNickname "
                     f"'{faceit_nickname}'."
                 )
@@ -590,7 +591,7 @@ class FaceitScraper:
                 normalized_game_player_id
                 in seen_game_player_ids
             ):
-                raise ValueError(
+                raise RosterDataError(
                     f"Duplicated game player ID "
                     f"'{game_player_id}'."
                 )
@@ -657,7 +658,7 @@ class FaceitScraper:
             )
 
             if not reader.fieldnames:
-                raise ValueError(
+                raise RosterDataError(
                     "The CSV does not contain headers."
                 )
 
@@ -703,7 +704,7 @@ class FaceitScraper:
             if headers.isdisjoint(
                 normalized_aliases
             ):
-                raise ValueError(
+                raise RosterDataError(
                     "The CSV must contain a valid "
                     f"'{required_field}' column."
                 )
@@ -802,7 +803,7 @@ class FaceitScraper:
         )
 
         if text is None:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} is required "
                 f"at row {row_number}."
             )
@@ -855,14 +856,14 @@ class FaceitScraper:
             )
 
         except ValueError as error:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be an integer "
                 f"at row {row_number}, "
                 f"received {value!r}."
             ) from error
 
         if not number.is_integer():
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be an integer "
                 f"at row {row_number}, "
                 f"received {value!r}."
@@ -873,7 +874,7 @@ class FaceitScraper:
         )
 
         if integer <= 0:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be greater than zero "
                 f"at row {row_number}."
             )
@@ -984,7 +985,7 @@ class FaceitScraper:
             )
 
         if source_path.suffix.casefold() != ".csv":
-            raise ValueError(
+            raise RosterDataError(
                 "FaceitScraper only supports CSV files."
             )
 

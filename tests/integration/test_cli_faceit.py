@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def isolate(tmp_path, monkeypatch):
     "mode,assigned",
     [("fast", False), ("stable", False), ("global", False), ("global", True)],
 )
-def test_online_result(mode, assigned, monkeypatch):
+def test_online_result(mode, assigned, monkeypatch, capsys):
     if assigned:
         Path("roster.csv").write_text("Nick,Seed,Team\nA,1,2\nB,1,1\n")
     results = []
@@ -51,7 +52,12 @@ def test_online_result(mode, assigned, monkeypatch):
         return result
 
     monkeypatch.setattr(BalancingApplication, "run", observe)
-    assert main([*ARGS, "--mode", mode]) == 0
+    assert main([*ARGS, "--mode", mode, "--json", "--quiet"]) == 0
+    out, err = capsys.readouterr()
+    document = json.loads(out)
+    assert document["source"] == "faceit" and document["result"]["usable"]
+    assert set(document["artifacts"]) == {"statistics", "html"}
+    assert not err and "test-only-token" not in out
     (result,) = results
     assert result.evaluation_only is assigned
     assert result.metadata["source"] == "FACEIT"
@@ -71,7 +77,7 @@ def test_missing_key(key, monkeypatch, capsys):
     monkeypatch.setattr(
         requests.Session, "request", lambda *a, **k: pytest.fail("HTTP")
     )
-    assert main(ARGS) == 1
+    assert main(ARGS) == 2
     assert "FACEIT_API_KEY" in capsys.readouterr().err
 
 
@@ -86,7 +92,7 @@ def test_preexisting_outputs_require_overwrite(existing, monkeypatch):
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(b"old")
     monkeypatch.setattr(requests.Session, "request", lambda *a, **k: pytest.fail("HTTP"))
-    assert main(ARGS) == 1
+    assert main(ARGS) == 7
     assert target.read_bytes() == b"old"
 
 
@@ -120,10 +126,14 @@ def test_failure_never_uses_old_stats(failure, calls, category, monkeypatch, cap
     )
     stale = b"Nick,SteamID,ELO,KD\nA,S1,1500,1\nB,S2,1400,1\n"
     Path("stats.csv").write_bytes(stale)
-    assert main([*ARGS, "--overwrite"]) == 1
+    expected = {"authorization": (5, "FACEIT_AUTH_FAILURE"), "network": (6, "FACEIT_SERVICE_FAILURE"),
+                "service": (6, "FACEIT_SERVICE_FAILURE"), "roster": (3, "INVALID_ROSTER"),
+                "internal": (1, "INTERNAL_ERROR")}[category]
+    assert main([*ARGS, "--overwrite", "--json"]) == expected[0]
     assert len(attempts) == calls
     out, err = capsys.readouterr()
     assert category in err
+    assert json.loads(out)["error"]["identifier"] == expected[1]
     assert "test-only-token" not in out + err
     assert Path("stats.csv").read_bytes() == stale
     assert not Path("report.html").exists()
@@ -153,7 +163,7 @@ def test_collision_before_http(flag, target, monkeypatch):
     monkeypatch.setattr(
         requests.Session, "request", lambda *a, **k: pytest.fail("HTTP")
     )
-    assert main([*ARGS, "--config", "event.toml", flag, target, "--overwrite"]) == 1
+    assert main([*ARGS, "--config", "event.toml", flag, target, "--overwrite"]) == 7
     assert Path("roster.csv").read_text().startswith("Nick,Seed,Team")
 
 
@@ -162,12 +172,12 @@ def test_incomplete_roster_before_http(monkeypatch, capsys):
     monkeypatch.setattr(
         requests.Session, "request", lambda *a, **k: pytest.fail("HTTP")
     )
-    assert main(ARGS) == 1
+    assert main(ARGS) == 3
     assert "roster" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("destination", ["stats.csv", "report.html"])
-def test_publication_failure(destination, monkeypatch):
+def test_publication_failure(destination, monkeypatch, capsys):
     replace = os.replace
 
     def interrupt(source, target):
@@ -178,7 +188,10 @@ def test_publication_failure(destination, monkeypatch):
     monkeypatch.setattr(os, "replace", interrupt)
     Path("stats.csv").write_bytes(b"old stats")
     Path("report.html").write_bytes(b"old report")
-    assert main([*ARGS, "--overwrite"]) == 1
+    assert main([*ARGS, "--overwrite", "--json"]) == 7
+    document = json.loads(capsys.readouterr().out)
+    assert document["error"]["identifier"] == "ARTIFACT_PERMISSION_DENIED"
+    assert ("statistics" in document["artifacts"]) is (destination == "report.html")
     assert Path("report.html").read_bytes() == b"old report"
     assert (Path("stats.csv").read_bytes() == b"old stats") is (
         destination == "stats.csv"

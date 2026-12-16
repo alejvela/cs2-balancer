@@ -31,6 +31,10 @@ from optimizer.global_search.global_search_state import (
 )
 
 
+class NoUsableResultError(RuntimeError):
+    """Search completed without a usable assignment."""
+
+
 class GlobalOptimizer:
     """
     Solver GLOBAL mediante Depth First Search + Branch & Bound.
@@ -153,7 +157,7 @@ class GlobalOptimizer:
         )
 
         if self._best_teams is None:
-            raise RuntimeError(
+            raise NoUsableResultError(
                 "GLOBAL finished without a valid solution."
             )
 

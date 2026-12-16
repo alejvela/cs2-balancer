@@ -22,9 +22,17 @@ class BalanceConfigError(ValueError):
     """An explicit configuration source could not be read or validated."""
 
 
+class ConfigFileAccessError(BalanceConfigError):
+    """The explicitly requested file could not be opened."""
+
+
+class UnknownConfigKey(BalanceConfigError):
+    """The offending key is user input and unsuitable for CLI diagnostics."""
+
+
 def _check_keys(values: dict, allowed: set[str], section: str) -> None:
     for key in sorted(values.keys() - allowed):
-        raise BalanceConfigError(f"unknown configuration key: {section}{key}")
+        raise UnknownConfigKey(f"unknown configuration key: {section}{key}")
 
 
 def _validate(section: str, values: dict, allowed: set[str]) -> None:
@@ -52,15 +60,17 @@ def _validate(section: str, values: dict, allowed: set[str]) -> None:
             if valid and key in ("input", "output", "stats_output"):
                 valid = "\x00" not in value
         if not valid:
-            raise BalanceConfigError(f"invalid value for {section}.{key}")
+            raise BalanceConfigError(f"invalid value for {section}.{key} (--{key.replace('_', '-')})")
 
 
 def _read(path: Path) -> tuple[dict, dict]:
     try:
         with path.open("rb") as stream:
             document = tomllib.load(stream)
-    except (OSError, ValueError) as error:
-        raise BalanceConfigError(f"--config {path}: {error}") from error
+    except OSError as error:
+        raise ConfigFileAccessError(f"--config {path}: {error}") from error
+    except ValueError as error:
+        raise BalanceConfigError("Invalid TOML configuration") from error
     version = document.get("schema_version")
     if type(version) is not int or version != 1:
         raise BalanceConfigError("schema_version must be the integer 1")

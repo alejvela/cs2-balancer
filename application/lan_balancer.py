@@ -26,6 +26,7 @@ from importers.csstats_importer import (
     CssStatsImporter,
 )
 from models.player import Player
+from models.roster_error import RosterDataError
 from optimizer.local_optimizer import (
     LocalOptimizer,
 )
@@ -405,7 +406,7 @@ class LanBalancer:
         ):
             return ReportMode.PREASSIGNED
 
-        raise ValueError(
+        raise RosterDataError(
             "Partial team assignment is not supported. "
             "Either every player must provide Team or none of them."
         )

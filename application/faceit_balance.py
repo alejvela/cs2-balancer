@@ -9,6 +9,7 @@ from application.balance_workflow import BalanceWorkflow
 from exporters.html_path import html_path
 from importers import balance_source
 from importers.csstats_importer import CssStatsImporter, CsvImportError
+from models.roster_error import RosterDataError
 from scrapers.csv_escraper_exporter import CsvScraperExporter
 from scrapers.faceit.faceit_api_client import (
     FaceitApiError,
@@ -38,12 +39,14 @@ def _row_error(error):
                 "FACEIT authentication or authorization failed"
             ) from None
         raise FaceitServiceError("FACEIT network or service failure") from None
-    if isinstance(error, ValueError):
+    if isinstance(error, RosterDataError):
         return "Invalid FACEIT player or roster data"
     raise error
 
 
-def run_online_balance(config, config_file, overwrite):
+def run_online_balance(config, config_file, overwrite, *, console=True, published=None):
+    if published is None:
+        published = {}
     paths = config.paths
     inputs = {"source roster": paths.source_players}
     if config_file is not None:
@@ -76,11 +79,13 @@ def run_online_balance(config, config_file, overwrite):
         html = stack.enter_context(html_policy.stage())
         statistics = stack.enter_context(stats_policy.stage(csv=True))
         diagnostics = stack.enter_context(errors_policy.stage(csv=True))
-        players = _import_players(config, statistics, diagnostics)
-        BalanceWorkflow(html).run_players(config, stats, players)
+        players = _import_players(config, statistics, diagnostics, published)
+        result = BalanceWorkflow(html, console=console).run_players(config, stats, players)
+        published["html"] = str(html.destination)
+        return result
 
 
-def _import_players(config, statistics, diagnostics):
+def _import_players(config, statistics, diagnostics, published):
     key = balance_source.get_faceit_api_key()
     try:
         records, _ = balance_source.scrape_faceit_records(
@@ -94,7 +99,7 @@ def _import_players(config, statistics, diagnostics):
             CsvScraperExporter(include_errors=True).export(
                 failed, diagnostics.temporary
             )
-            diagnostics.publish()
+            published["diagnostics"] = str(diagnostics.publish())
             raise RosterValidationError(
                 f"Invalid FACEIT roster: {len(failed)} failed player(s). See {diagnostics.destination}"
             )
@@ -103,9 +108,9 @@ def _import_players(config, statistics, diagnostics):
             statistics.temporary
         )
         validate_players(players, config.event.expected_player_count)
-        statistics.publish()
+        published["statistics"] = str(statistics.publish())
         return players
-    except (ValueError, csv.Error, CsvImportError) as error:
+    except (RosterDataError, UnicodeDecodeError, csv.Error, CsvImportError) as error:
         raise RosterValidationError(
             "Invalid FACEIT roster or player statistics"
         ) from error
