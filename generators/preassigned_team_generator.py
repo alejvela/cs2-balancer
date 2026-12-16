@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from models.player import Player
+from models.roster_error import RosterDataError
 from models.team import Team
 
 
@@ -289,7 +290,7 @@ class PreassignedTeamGenerator:
         )
 
         if value is None:
-            raise ValueError(
+            raise RosterDataError(
                 f"Player '{nickname}' does not have "
                 "a preassigned team."
             )
@@ -314,7 +315,7 @@ class PreassignedTeamGenerator:
             float,
         ):
             if not value.is_integer():
-                raise ValueError(
+                raise RosterDataError(
                     f"Team for player '{nickname}' "
                     f"must be an integer. Received: "
                     f"{value!r}."
@@ -333,7 +334,7 @@ class PreassignedTeamGenerator:
             )
 
             if not normalized:
-                raise ValueError(
+                raise RosterDataError(
                     f"Player '{nickname}' does not have "
                     "a preassigned team."
                 )
@@ -344,14 +345,14 @@ class PreassignedTeamGenerator:
                 )
 
             except ValueError as error:
-                raise ValueError(
+                raise RosterDataError(
                     f"Team for player '{nickname}' "
                     f"must be an integer. Received: "
                     f"{value!r}."
                 ) from error
 
             if not numeric_value.is_integer():
-                raise ValueError(
+                raise RosterDataError(
                     f"Team for player '{nickname}' "
                     f"must be an integer. Received: "
                     f"{value!r}."
@@ -368,7 +369,7 @@ class PreassignedTeamGenerator:
             )
 
         if team_number <= 0:
-            raise ValueError(
+            raise RosterDataError(
                 f"Team for player '{nickname}' "
                 "must be greater than zero."
             )
@@ -396,7 +397,7 @@ class PreassignedTeamGenerator:
         ):
             return
 
-        raise ValueError(
+        raise RosterDataError(
             f"Player '{cls._player_name(player)}' "
             f"contains Team={team_number}, but valid "
             f"teams are between 1 and "
@@ -587,7 +588,7 @@ class PreassignedTeamGenerator:
             ]
 
             if empty_teams:
-                raise ValueError(
+                raise RosterDataError(
                     "Every configured team must contain at least "
                     "one player. Empty teams: "
                     f"{empty_teams}."
@@ -629,7 +630,7 @@ class PreassignedTeamGenerator:
                     )
 
             if invalid_teams:
-                raise ValueError(
+                raise RosterDataError(
                     "The predefined teams do not have the "
                     "expected size. "
                     f"Invalid teams: {invalid_teams}."
@@ -658,7 +659,7 @@ class PreassignedTeamGenerator:
         ):
             return
 
-        raise ValueError(
+        raise RosterDataError(
             "The number of players does not match the "
             "configured expected_player_count. "
             f"Expected: {self._expected_player_count}. "

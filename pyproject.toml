@@ -28,7 +28,7 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["main", "cs2_balancer_cli"]
+py-modules = ["main", "cs2_balancer_cli", "cli_contract"]
 
 [tool.setuptools.packages.find]
 where = ["."]

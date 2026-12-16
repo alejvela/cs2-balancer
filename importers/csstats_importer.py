@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from models.player import Player
+from models.roster_error import RosterDataError
 from scrapers.player_record import ActivityRecord
 
 
@@ -281,6 +282,8 @@ class CssStatsImporter:
         self,
         strict: bool = True,
         encoding: str = "utf-8-sig",
+        *,
+        operator_input: bool = False,
     ) -> None:
         if not isinstance(
             strict,
@@ -306,6 +309,7 @@ class CssStatsImporter:
             )
 
         self._strict = strict
+        self._operator_input = operator_input
         self._encoding = normalized_encoding
         self._errors: list[dict[str, Any]] = []
 
@@ -338,7 +342,7 @@ class CssStatsImporter:
         )
 
         if not rows:
-            raise ValueError(
+            raise RosterDataError(
                 "The player CSV does not contain data rows."
             )
 
@@ -372,7 +376,7 @@ class CssStatsImporter:
                 )
 
                 if normalized_nick in seen_nicks:
-                    raise ValueError(
+                    raise RosterDataError(
                         f"Duplicated Nick '{nickname}'."
                     )
 
@@ -392,7 +396,7 @@ class CssStatsImporter:
                     )
 
                     if normalized_steam_id in seen_steam_ids:
-                        raise ValueError(
+                        raise RosterDataError(
                             f"Duplicated Steam ID "
                             f"'{steam_id}'."
                         )
@@ -410,11 +414,9 @@ class CssStatsImporter:
                     player
                 )
 
-            except (
-                TypeError,
-                ValueError,
-                RuntimeError,
-            ) as error:
+            except (ValueError, RuntimeError, TypeError) as error:
+                if self._operator_input and not isinstance(error, RosterDataError):
+                    raise
                 error_information = {
                     "row": row_number,
                     "nick": self._find_value(
@@ -896,7 +898,7 @@ class CssStatsImporter:
             TypeError,
             ValueError,
         ) as error:
-            raise ValueError(
+            raise RosterDataError(
                 f"Invalid activity data at row "
                 f"{row_number}: {error}"
             ) from error
@@ -1109,12 +1111,15 @@ class CssStatsImporter:
             )
 
         except Exception as error:
+            if self._operator_input and not isinstance(error, ValueError):
+                raise
             nickname = values.get(
                 "nick",
                 "Unknown",
             )
 
-            raise RuntimeError(
+            error_type = RosterDataError if self._operator_input else RuntimeError
+            raise error_type(
                 f"Player constructor failed for "
                 f"'{nickname}' at row {row_number}. "
                 f"Arguments: "
@@ -1136,7 +1141,7 @@ class CssStatsImporter:
         )
 
         if seed is not None and seed <= 0:
-            raise ValueError(
+            raise RosterDataError(
                 f"Seed must be greater than zero "
                 f"at row {row_number}."
             )
@@ -1149,7 +1154,7 @@ class CssStatsImporter:
             team_number is not None
             and team_number <= 0
         ):
-            raise ValueError(
+            raise RosterDataError(
                 f"Team must be greater than zero "
                 f"at row {row_number}."
             )
@@ -1162,7 +1167,7 @@ class CssStatsImporter:
             level is not None
             and not 1 <= level <= 10
         ):
-            raise ValueError(
+            raise RosterDataError(
                 f"FaceitLevel must be between 1 and 10 "
                 f"at row {row_number}."
             )
@@ -1172,7 +1177,7 @@ class CssStatsImporter:
         )
 
         if elo is not None and elo < 0:
-            raise ValueError(
+            raise RosterDataError(
                 f"ELO cannot be negative "
                 f"at row {row_number}."
             )
@@ -1196,7 +1201,7 @@ class CssStatsImporter:
                 continue
 
             if value < 0:
-                raise ValueError(
+                raise RosterDataError(
                     f"{field_name} cannot be negative "
                     f"at row {row_number}."
                 )
@@ -1218,7 +1223,7 @@ class CssStatsImporter:
                 continue
 
             if not 0.0 <= value <= 100.0:
-                raise ValueError(
+                raise RosterDataError(
                     f"{field_name} must be between "
                     f"0 and 100 at row {row_number}."
                 )
@@ -1288,7 +1293,7 @@ class CssStatsImporter:
         if not unassigned_rows:
             return
 
-        raise ValueError(
+        raise RosterDataError(
             "Team assignment is incomplete. "
             "When predefined teams are used, every player must "
             "contain a Team value. "
@@ -1330,10 +1335,11 @@ class CssStatsImporter:
             reader = csv.DictReader(
                 file,
                 dialect=dialect,
+                strict=self._operator_input,
             )
 
             if not reader.fieldnames:
-                raise ValueError(
+                raise RosterDataError(
                     "The CSV does not contain headers."
                 )
 
@@ -1379,7 +1385,7 @@ class CssStatsImporter:
             if headers.isdisjoint(
                 normalized_aliases
             ):
-                raise ValueError(
+                raise RosterDataError(
                     "The CSV must contain a "
                     f"'{required_field}' column."
                 )
@@ -1488,7 +1494,7 @@ class CssStatsImporter:
         )
 
         if text is None:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} is required "
                 f"at row {row_number}."
             )
@@ -1525,7 +1531,7 @@ class CssStatsImporter:
             return None
 
         if not float(number).is_integer():
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be an integer "
                 f"at row {row_number}, "
                 f"received {value!r}."
@@ -1571,14 +1577,14 @@ class CssStatsImporter:
             )
 
         except ValueError as error:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be an integer "
                 f"at row {row_number}, "
                 f"received {value!r}."
             ) from error
 
         if not number.is_integer():
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be an integer "
                 f"at row {row_number}, "
                 f"received {value!r}."
@@ -1589,7 +1595,7 @@ class CssStatsImporter:
         )
 
         if integer <= 0:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be greater than zero "
                 f"at row {row_number}."
             )
@@ -1659,7 +1665,7 @@ class CssStatsImporter:
             )
 
         except ValueError as error:
-            raise ValueError(
+            raise RosterDataError(
                 f"{field_name} must be numeric "
                 f"at row {row_number}, "
                 f"received {value!r}."
@@ -1720,7 +1726,7 @@ class CssStatsImporter:
         }:
             return False
 
-        raise ValueError(
+        raise RosterDataError(
             f"{field_name} must be boolean "
             f"at row {row_number}, "
             f"received {value!r}."
@@ -1788,7 +1794,7 @@ class CssStatsImporter:
             )
 
         if path.suffix.casefold() != ".csv":
-            raise ValueError(
+            raise RosterDataError(
                 "CssStatsImporter only supports CSV files."
             )
 

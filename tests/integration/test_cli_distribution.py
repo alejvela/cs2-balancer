@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -115,11 +116,14 @@ def test_installed_wheel_console_script(tmp_path):
     assert all(text in html for text in ("TOML LAN", "Alpha", "Bravo"))
     invocation = [command, "balance", "--config", "event/lan.toml", "--output", "new report.txt",
                   "--mode", "global", "--global-use-incumbent", "--global-max-nodes", "1"]
-    subprocess.run(invocation, cwd=work, env=env, check=True)
+    completed = subprocess.run([*invocation, "--json"], cwd=work, env=env, check=True, capture_output=True, text=True)
+    summary = json.loads(completed.stdout)["result"]
+    assert summary["usable"] and summary["stopped_by_limit"] and not summary["optimality_proven"]
     target = work / "new report.html"
     original = target.read_bytes()
-    conflict = subprocess.run(invocation, cwd=work, env=env, capture_output=True, text=True)
-    assert conflict.returncode == 1 and "already exists" in conflict.stderr
+    conflict = subprocess.run([*invocation, "--json"], cwd=work, env=env, capture_output=True, text=True)
+    assert conflict.returncode == 7 and "already exists" in conflict.stderr
+    assert json.loads(conflict.stdout)["error"]["identifier"] == "ARTIFACT_COLLISION"
     assert target.read_bytes() == original
     subprocess.run([*invocation, "--overwrite", "--title", "Replacement"], cwd=work, env=env, check=True)
     replaced = target.read_text(encoding="utf-8")

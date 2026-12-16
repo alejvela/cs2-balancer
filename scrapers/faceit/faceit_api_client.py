@@ -978,7 +978,7 @@ class FaceitApiClient:
             not isinstance(player_id, str)
             or not player_id.strip()
         ):
-            raise FaceitPlayerNotFoundError(
+            raise FaceitApiError(
                 "FACEIT did not return a valid player "
                 f"for '{identifier}'.",
                 response_body=payload,
