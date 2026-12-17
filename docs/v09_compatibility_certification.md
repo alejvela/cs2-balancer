@@ -70,3 +70,12 @@ El criterio de certificación es la comparación íntegra de fingerprints y la
 suite verde en Python 3.11 y 3.12. La CI ejecuta además la cobertura en 3.12.
 Los entornos Windows que bloquean ejecutables temporales pueden construir e
 instalar la wheel y fallar al lanzar el comando instalado.
+
+## Resultado de SCRUM-62
+
+Las cinco pruebas de fingerprints y regresión LAN pasaron. Coinciden los tres
+hashes, las membresías, las puntuaciones y los contadores de la tabla. Los dos
+subprocess de defaults de producción pasaron con el transporte HTTP simulado.
+La revisión de cambios frente al baseline sólo contiene pruebas y este documento.
+La ejecución de Ruff, la suite completa, la wheel y la cobertura para el HEAD
+revisado se pueden consultar en los [checks del PR de certificación](https://github.com/alejvela/cs2-balancer/pull/51/checks).
