@@ -1,11 +1,31 @@
 """Reviewable v0.7 evidence is fixed data, never refreshed by this test."""
 
+import hashlib
 import json
 from pathlib import Path, PureWindowsPath
 
 import pytest
 
 from tests.acceptance.v08_fingerprint_probe import snapshot
+
+ROOT = Path(__file__).resolve().parents[2]
+EVIDENCE = ROOT / "docs/v08_fingerprint_evidence.json"
+
+
+def git_text_sha256(path):
+    data = path.read_bytes()
+    if b"\r\n" in data:
+        # Windows autocrlf can translate the entire blob, but not selected lines.
+        assert data.count(b"\r\n") == data.count(b"\n"), path
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_approved_evidence_and_fixture_hashes():
+    assert git_text_sha256(EVIDENCE) == "5ecaec968e3eb29966d8903b88740ab00082559246cf42e4e0ecbc0c15e1235e"
+    evidence = json.loads(EVIDENCE.read_text(encoding="utf-8"))
+    for source in evidence["frozen_sources"]:
+        assert git_text_sha256(ROOT / source["path"]) == source["sha256"], source["path"]
 
 
 def assert_snapshot(actual, expected, path=()):
@@ -28,10 +48,7 @@ def assert_snapshot(actual, expected, path=()):
 
 
 def test_production_fingerprints_match_reviewed_v08_evidence():
-    evidence = json.loads(
-        (Path(__file__).resolve().parents[2] / "docs/v08_fingerprint_evidence.json")
-        .read_text(encoding="utf-8")
-    )
+    evidence = json.loads(EVIDENCE.read_text(encoding="utf-8"))
     actual = json.loads(json.dumps(snapshot(), default=str))
     assert_snapshot(actual, evidence["v08"])
     # Every difference from v0.7 must have an individually recorded authorization.

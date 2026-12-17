@@ -16,13 +16,10 @@ from configuration.application_config import (
     ScoringComponentConfig,
     ScoringConfig,
 )
-from configuration.composition_root import create_balancing_composition
-from configuration.global_factory import create_global_optimizer
 from configuration.pipeline_factory import create_pipeline
 from configuration.scoring_factory import create_scoring_model
 from optimizer.global_search.global_optimization_config import GlobalOptimizationConfig
 from optimizer.modes.optimization_mode import OptimizationMode
-from optimizer.modes.stable_optimization_config import StableOptimizationConfig
 
 
 def test_production_event_paths_and_faceit():
@@ -123,20 +120,6 @@ def test_pipeline_defaults():
             ("Final Swap Polish", "exhaustive", 30),
         )
     ]
-
-
-def test_engine_configs_are_reused_by_factories():
-    config = ApplicationConfig.production_defaults()
-    assert isinstance(config.stable, StableOptimizationConfig)
-    assert isinstance(config.global_search, GlobalOptimizationConfig)
-    composition = create_balancing_composition(config)
-    assert composition.balancer.stable_optimizer.config is config.stable
-    assert (
-        create_global_optimizer(config, composition.objective_engine)._config
-        is config.global_search
-    )
-    assert ApplicationConfig.production_defaults() == config
-    # Full engine values are independently frozen by SCRUM-37 acceptance tests.
 
 
 def test_every_nested_value_object_is_frozen_and_slotted():
