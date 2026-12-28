@@ -57,7 +57,9 @@ def test_protected_paths(tmp_path, monkeypatch, alias):
         try:
             candidate.symlink_to(source)
         except OSError as error:
-            pytest.skip(f"symlink unavailable: {error}")
+            if getattr(error, "winerror", None) != 1314:
+                raise
+            pytest.skip(f"Windows lacks symbolic link privilege: {error}")
     with (
         pytest.raises(ArtifactCollision),
         ArtifactPublisher(candidate, {"input CSV": source}, True).stage(),

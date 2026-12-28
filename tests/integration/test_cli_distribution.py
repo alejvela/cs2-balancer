@@ -2,9 +2,11 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tomllib
 import venv
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -41,38 +43,60 @@ for command in (["--help"], ["--version"], ["balance", "--help"], ["tournament-r
     assert not list(tmp_path.iterdir())
 
 
-def test_installed_wheel_console_script(tmp_path):
+@pytest.fixture(scope="session")
+def installed_cli(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("distribution with spaces")
+    assert not tmp_path.is_relative_to(ROOT)
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env["PYTHONNOUSERSITE"] = "1"
     wheels = tmp_path / "wheels"
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "wheel",
-            "-w",
-            str(wheels),
-            str(ROOT),
-        ],
-        cwd=tmp_path,
-        env=env,
-        check=True,
-    )
-    (wheel,) = wheels.glob("cs2_balancer-*.whl")
+    env["PYTHONUTF8"] = "1"
+    def build(*args):
+        subprocess.run([sys.executable, "-m", "build", "--outdir", wheels, *args],
+                       cwd=tmp_path, env=env, check=True)
+
+    build("--sdist", ROOT)
+    (sdist,) = wheels.glob("*.tar.gz")
+    with tarfile.open(sdist) as archive:
+        members = {Path(name).relative_to(sdist.name.removesuffix(".tar.gz")).as_posix()
+                   for name in archive.getnames()}
+        archive.extractall(tmp_path, filter="data")
+    build("--wheel", tmp_path / sdist.name.removesuffix(".tar.gz"))
+    (wheel,) = wheels.glob("*.whl")
+    with ZipFile(wheel) as archive:
+        packaged = set(archive.namelist())
+    with (ROOT / "pyproject.toml").open("rb") as stream:
+        config = tomllib.load(stream)["tool"]["setuptools"]
+    modules = {name + ".py" for name in config["py-modules"]}
+    for pattern in config["packages"]["find"]["include"]:
+        for directory in ROOT.glob(pattern):
+            modules.update(path.relative_to(ROOT).as_posix() for path in directory.rglob("*.py"))
+    for files in (members, packaged):
+        assert modules <= files, modules - files
+        assert not any(path.split("/")[0] in {"tests", "data", "output", "build", ".env"}
+                       for path in files)
     prefix = tmp_path / "installed"
     venv.EnvBuilder(with_pip=True).create(prefix)
     scripts = prefix / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     command = scripts / ("cs2-balancer.exe" if os.name == "nt" else "cs2-balancer")
     subprocess.run(
-        [python, "-m", "pip", "install", "--no-index", "--find-links", str(wheels), str(wheel)],
+        [python, "-m", "pip", "install", str(wheel)],
         cwd=tmp_path,
         env=env,
         check=True,
     )
-    work = tmp_path / "operator"
+    subprocess.run([python, "-I", "-c",
+                    "import cs2_balancer_cli as c, sys; from pathlib import Path; "
+                    "assert Path(c.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())"],
+                   cwd=tmp_path, env=env, check=True)
+    return command, env
+
+
+def test_installed_wheel_console_script(tmp_path, installed_cli):
+    command, env = installed_cli
+    work = tmp_path / "operator with spaces"
     work.mkdir()
     assert not work.is_relative_to(ROOT)
     with (ROOT / "pyproject.toml").open("rb") as project:
@@ -114,6 +138,8 @@ def test_installed_wheel_console_script(tmp_path):
     subprocess.run([command, "balance", "--config", "event/lan.toml"], cwd=work, env=env, check=True)
     html = (event / "report.html").read_text(encoding="utf-8")
     assert all(text in html for text in ("TOML LAN", "Alpha", "Bravo"))
+    subprocess.run([command, "balance", "--config", event / "lan.toml", "--mode", "stable",
+                    "--output", work / "stable report.html"], cwd=work, env=env, check=True)
     invocation = [command, "balance", "--config", "event/lan.toml", "--output", "new report.txt",
                   "--mode", "global", "--global-use-incumbent", "--global-max-nodes", "1"]
     completed = subprocess.run([*invocation, "--json"], cwd=work, env=env, check=True, capture_output=True, text=True)
@@ -153,6 +179,10 @@ def test_installed_wheel_console_script(tmp_path):
                   "--tournament-id", "wheel", "--quiet", "--json"]
     partial = subprocess.run(tournament, cwd=work, env=env, capture_output=True, text=True)
     assert partial.returncode == 4 and json.loads(partial.stdout)["status"] == "partial"
+    allowed = subprocess.run([*tournament, "--allow-partial", "--overwrite"],
+                             cwd=work, env=env, capture_output=True, text=True, check=True)
+    assert json.loads(allowed.stdout)["status"] == "partial"
+    assert (work / "lan.html").read_text(encoding="utf-8").rstrip().endswith("</html>")
     complete = subprocess.run([*tournament, "--best-of", "opening=1", "--overwrite"],
                               cwd=work, env=env, capture_output=True, text=True, check=True)
     assert json.loads(complete.stdout)["result"]["accepted_series"] == 1 and not complete.stderr

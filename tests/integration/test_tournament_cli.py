@@ -146,7 +146,9 @@ def test_protected_output(kind, tmp_path, capsys):
         try:
             output.symlink_to(source)
         except OSError as exc:
-            pytest.skip(f"symlink unavailable: {exc}")
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            pytest.skip(f"Windows lacks symbolic link privilege: {exc}")
     code, doc, _ = invoke(root, output, "--overwrite", capsys=capsys)
     assert code == 7 and doc["error"]["identifier"] == "ARTIFACT_COLLISION"
     assert source.read_bytes() == original and not doc["artifacts"]
