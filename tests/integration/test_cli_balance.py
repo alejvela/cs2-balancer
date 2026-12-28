@@ -62,7 +62,7 @@ def offline(monkeypatch, tmp_path):
         ("global", True, True),
     ],
 )
-def test_offline_results(monkeypatch, mode, assigned, incumbent):
+def test_offline_results(monkeypatch, mode, assigned, incumbent, capsys):
     source = write_roster((1, 1, 2, 2)) if assigned else write_roster()
     original = source.read_bytes()
     run = BalancingApplication.run
@@ -79,8 +79,15 @@ def test_offline_results(monkeypatch, mode, assigned, incumbent):
         args += ["--mode", mode]
     if not incumbent:
         args.append("--global-no-incumbent")
-    assert cli.main(args) == 0
+    assert cli.main([*args, "--json"]) == 0
     (result,) = results
+    projection = json.loads(capsys.readouterr().out)["result"]
+    assert projection["final_score"] == result.final_score
+    if not assigned:
+        assert projection["initial_score"] == result.initial_score
+    if not assigned and mode in (None, "global"):
+        assert projection["optimality_proven"] is result.proof_certificate.optimality_proven
+        assert projection["stopped_by_limit"] is result.stopped_by_limit
     assert result.evaluation_only is assigned
     assert result.metadata["source"] == "CSV"
     assert result.metadata["mode"] == result.mode.value

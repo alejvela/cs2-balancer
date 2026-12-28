@@ -18,8 +18,10 @@ from configuration.composition_root import create_balancer, create_balancing_com
 from configuration.global_factory import create_global_optimizer, create_global_problem
 from configuration.scoring_factory import create_scoring_model
 from models.player import Player
+from optimizer.global_search.global_optimization_config import GlobalOptimizationConfig
 from optimizer.global_search.global_search_state import GlobalPlayerMetrics
 from optimizer.modes.optimization_mode import OptimizationMode
+from optimizer.modes.stable_optimization_config import StableOptimizationConfig
 
 
 @pytest.mark.parametrize(
@@ -278,3 +280,17 @@ assert "main" not in sys.modules
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_engine_configs_are_reused_by_factories():
+    config = ApplicationConfig.production_defaults()
+    assert isinstance(config.stable, StableOptimizationConfig)
+    assert isinstance(config.global_search, GlobalOptimizationConfig)
+    composition = create_balancing_composition(config)
+    assert composition.balancer.stable_optimizer.config is config.stable
+    assert (
+        create_global_optimizer(config, composition.objective_engine)._config
+        is config.global_search
+    )
+    assert ApplicationConfig.production_defaults() == config
+    # Full engine values are independently frozen by SCRUM-37 acceptance tests.
