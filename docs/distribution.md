@@ -13,7 +13,7 @@ Build genera el sdist y construye la wheel desde él. En un directorio externo,
 cree un entorno con `python -m venv installed`. En Linux ejecute:
 
 ```sh
-installed/bin/python -m pip install "/ruta/dist/cs2_balancer-0.8.0-py3-none-any.whl"
+installed/bin/python -m pip install "/ruta/dist/cs2_balancer-0.9.0-py3-none-any.whl"
 installed/bin/cs2-balancer --version
 installed/bin/cs2-balancer balance --help
 installed/bin/cs2-balancer tournament-report --help
