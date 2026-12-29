@@ -5,7 +5,7 @@ For v0.8.0 engine contracts, see the
 [acceptance evidence and release checklist](docs/v08_release_readiness.md).
 Package versioning and publication remain separate release steps.
 
-CS2 tools for LAN events. The current release candidate is `0.8.0`, with two main
+CS2 tools for LAN events. The current release candidate is `0.9.0`, with two main
 capabilities: **LAN Team Balancing** and **LAN Tournament Analytics & Reporting**.
 Version `0.5.0` established Engine Stabilization; v0.6.0 delivered Tournament
 Analytics, from map CSV imports to a standalone HTML report. v0.7.0 delivered
@@ -41,6 +41,24 @@ The CLI checks all potential destinations before contacting FACEIT. Add
 atomically. If import fails, balancing stops. If report generation fails after
 the statistics have been published, the complete new statistics remain and
 any previous report is preserved.
+
+## Operator quick start
+
+With Python 3.11 or later, run `python -m pip install .` from the candidate
+checkout in an activated virtual environment. From your event directory run
+`cs2-balancer balance --help` or `cs2-balancer tournament-report --help`.
+Choose FAST, STABLE or bounded GLOBAL with `--mode`. A completely assigned
+roster selects PREASSIGNED evaluation automatically.
+
+```sh
+cs2-balancer tournament-report --input torneo --output torneo.html --tournament-id lan-2026 --best-of final=5 --allow-partial --json
+```
+
+Supply BestOf per series. A published partial report returns 4 unless explicitly
+accepted. With `--json`, parse stdout and retain stderr for diagnostics. See the
+[operator guide](docs/v09_operator_guide.md) for all exit codes and TOML fields,
+the [migration guide](docs/v08_to_v09_migration.md) for API differences, and
+the [release checklist](docs/v09_release_readiness.md) for certification.
 
 ## LAN Team Balancing
 
@@ -125,7 +143,7 @@ that same config. There are no import-time operator aliases to synchronize.
 The service returns `BaseReportResult` and performs no file import or export.
 See [application architecture](docs/application_architecture.md) for composition,
 results and acceptance evidence. `main.py` is the supported developer entrypoint;
-`ApplicationConfig` is the typed source of truth. There is no public CLI or YAML loader.
+`ApplicationConfig` is the typed source of truth. The installed CLI accepts explicit TOML configuration for balance runs.
 
 - **FAST** starts from the generated composition and performs local optimization.
 - **STABLE** performs deterministic multi-start local optimization and selects a

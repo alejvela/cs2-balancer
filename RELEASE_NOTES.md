@@ -1,3 +1,16 @@
+# cs2-balancer v0.9.0 release candidate
+
+Publication requires separate authorization. The package metadata identifies the candidate as 0.9.0.
+
+- **Operator commands (SCRUM-53 to 56).** The reusable balance workflow now has an installed CLI, offline statistics CSV input and explicit versioned TOML.
+- **Operational safety (SCRUM-57 to 60).** Protected destinations, atomic file replacement, field-level GLOBAL overrides, explicit FACEIT refresh, JSON v1 diagnostics and stable exit codes support unattended runs.
+- **Tournament reporting (SCRUM-61).** Publish HTML with explicit series BestOf metadata and decide whether to accept a partial report.
+- **Compatibility (SCRUM-62).** Frozen v0.8 fingerprints cover scores and memberships. The Python API and legacy console remain available.
+- **Distribution (SCRUM-63).** CI builds a wheel from its sdist and exercises the installed console on Ubuntu and Windows with Python 3.11 and 3.12.
+- **Release preparation (SCRUM-64).** Operator instructions, migration guidance and an approval checklist accompany the candidate.
+
+GLOBAL can reach its budget before proving optimality. FACEIT depends on its external service. Windows application control can block temporary launchers.
+
 # cs2-balancer v0.8.0 — Engine Contract Hardening
 
 Release preparation: package version 0.8.0; not yet tagged or published.
