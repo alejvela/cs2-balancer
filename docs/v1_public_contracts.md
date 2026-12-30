@@ -216,16 +216,22 @@ Common fields are integer schema_version 1, command string, status
 (success, partial or error) and artifacts (object of published path strings
 keyed by html, statistics or diagnostics as applicable, possibly empty).
 On failure inspect error.code (integer exit), error.identifier and
-error.message (strings). Context and result may be absent on early failure.
+error.message (strings). Distinguish an absent key from a JSON `null`.
 Rejected partial retains partial status, counts, HTML and error.
 
-- Balance success adds source, mode, evaluation_only (boolean) and result
-  with usable true and numeric final_score. initial_score is numeric or
-  null for optimization and omitted for preassigned evaluation (mode
-  preassigned). GLOBAL adds boolean optimality_proven and stopped_by_limit
+- `balance` always includes `source`, `mode`, `evaluation_only` and `result`.
+  All four start as `null` and remain so on early argument or configuration
+  errors. Once configuration resolves, source and requested mode are strings
+  even if execution fails. On success, mode reflects actual dispatch,
+  evaluation_only is boolean and result contains usable true and numeric
+  final_score. Optimization includes initial_score (number or explicit
+  `null` without an incumbent). Evaluation (mode preassigned) omits
+  initial_score. GLOBAL adds boolean optimality_proven and stopped_by_limit
   inside result. No proof follows from exit 0.
-- Tournament result contains integer counts valid_maps, accepted_series,
-  invalid_files, duplicates and series_issues. Counts may accompany failure.
+- `tournament-report` omits `result` until counts are available, including
+  on invalid arguments, directory or BestOf declarations. Once available,
+  result contains integer counts valid_maps, accepted_series, invalid_files,
+  duplicates and series_issues, even for NO_VALID_MAPS (valid_maps = 0).
 
 | Exit | Stable diagnostic identifiers |
 |---:|---|
@@ -250,22 +256,40 @@ failure. Inspect artifacts even on errors. No multi-file rollback.
 
 ## Data and direct tournament API
 
-- Use UTF-8 CSV with a header. FACEIT roster uses Nick, optional
-  FaceitNickname, SteamID, Role, Seed and Team. Use positive Seed and
-  Team numbers and assign all players or none. Keep nicknames unique.
-- Statistics importer recognizes Nick, SteamID, ProfileURL, FaceitURL,
+- Use UTF-8 CSV with a header. For the FACEIT roster use canonical Nick
+  and optional FaceitNickname, SteamID, Role, Seed and Team. Use positive
+  Seed and Team numbers and assign all players or none. Keep nicknames
+  unique. Accepted input aliases include nickname for Nick, faceit_nickname
+  for FaceitNickname, game_player_id or steam_id for SteamID, player_role
+  for Role, seed_level for Seed and team_number for Team.
+- FACEIT selects one lookup per player by the first populated field:
+  **FaceitNickname > SteamID/game_player_id > Nick**. A supplied FACEIT
+  nickname takes precedence even with a Steam ID. Otherwise the ID selects
+  lookup by game player ID. Only when both are missing is the event Nick
+  used for nickname lookup. This priority describes input selection, not
+  retries after lookup errors. Generated statistics preserve the event Nick
+  and carry provenance in Source.
+- Canonical statistics headers consumed by the importer are Nick, SteamID, ProfileURL, FaceitURL,
   CssStatsURL, ELO, FaceitLevel, KD, Rating, ADR, KPR, DPR, HS, KAST,
   Winrate, RecentWinrate, Clutch, Matches, Matches0_7Days, Matches8_30Days,
   Matches31_90Days, TotalMatches90Days, LastMatchAt, DaysSinceLastMatch,
-  ActivityHistoryComplete, Role, Seed and Team. UTF-8 BOM accepted, delimiter
+  ActivityHistoryComplete, Role, Seed, Team and Source. Accepted input
+  aliases include game_player_id for SteamID, faceit_elo for ELO,
+  skill_level for FaceitLevel, kd_ratio for KD and data_source for Source.
+  Prefer canonical names when writing files. The exporter also writes
+  BannedMatchesPercentage and Error outside the imported Player fields.
+  UTF-8 BOM accepted, delimiter
   detection considers comma, semicolon and tab. Nick is required at import,
   duplicate nicknames rejected. The operator guide's Nick/SteamID/ELO/KD
   recipe is a portable input profile. Import alone does not establish
   eligibility for GLOBAL. Do not substitute zero for missing metrics.
 - The [36-column map schema](lan_match_csv_contract.md) governs validation
-  and deduplication. One CSV per 5v5 map under a direct series folder.
-  Ten unique steamid64 values, two teams of five, consistent map identity,
-  required nonnegative integer metrics. Folder defines series even when
+  and deduplication. Expect one CSV per 5v5 map under a direct series
+  folder. The importer requires exactly ten rows with unique steamid64
+  values, one matchid and mapnumber across the file, nonempty team and
+  name fields and nonnegative integer metrics. It checks neither the
+  number of distinct team labels nor the number of players per label.
+  A 6/4 split passes these checks. Folder defines series even when
   matchid repeats. Count the first valid normalized content fingerprint once
   across folders. Names and row order cannot serve as player identity.
 - `application.tournament_report.generate_tournament_report(root, output,
@@ -283,7 +307,12 @@ failure. Inspect artifacts even on errors. No multi-file rollback.
   compute [Player Impact v1](player_impact_rating_v1.md) on aggregate
   statistics at each scope. Never average map ratings. [Ranking](player_ranking_contract.md)
   orders by descending impact, damage/map, clutch wins, entry wins and
-  kills/map, then ascending player ID. [Merits](player_merit_titles.md)
+  kills/map, then ascending player ID.
+- The [HTML report MVP contract](tournament_html_report.md#mvp-and-merit-semantics)
+  selects the first player in the overall tournament ranking whose
+  `tournament_eligibility.eligible` is true. Ineligible players keep their
+  ranking positions. If nobody qualifies, MVP is unavailable. MVP selection
+  is independent of [merit awards](player_merit_titles.md). Merit rules
   apply eligibility independently of ordinal rank. Generic utility damage
   cannot establish fire damage. Linked formulas and tie rules remain unchanged.
 

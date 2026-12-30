@@ -8,6 +8,7 @@ import requests
 
 from application.balancing_application import BalancingApplication
 from cs2_balancer_cli import main
+from importers.csstats_importer import CssStatsImporter
 from tests.integration.faceit_http_double import faceit_request
 
 ARGS = [
@@ -67,6 +68,30 @@ def test_online_result(mode, assigned, monkeypatch, capsys):
     assert [r["Seed"] for r in rows] == ["1", "1"]
     assert [r["Team"] for r in rows] == (["2", "1"] if assigned else ["", ""])
     assert Path("report.html").read_text(encoding="utf-8").rstrip().endswith("</html>")
+
+
+def test_lookup_priority_and_statistics_provenance(monkeypatch):
+    Path("roster.csv").write_text(
+        "Nick,FaceitNickname,SteamID\nA,OnlineA,101\nB,,102\nC,,\n"
+    )
+    lookups = []
+
+    def observe(session, method, url, params=None, timeout=None):
+        if url.endswith("/players"):
+            key = "game_player_id" if "game_player_id" in params else "nickname"
+            lookups.append((key, params[key]))
+            params = {"nickname": params[key]}
+        return faceit_request(session, method, url, params, timeout)
+
+    monkeypatch.setattr(requests.Session, "request", observe)
+    assert main([*ARGS, "--teams", "3", "--mode", "fast", "--quiet"]) == 0
+    assert lookups == [("nickname", "OnlineA"), ("game_player_id", "102"), ("nickname", "C")]
+    with Path("stats.csv").open(encoding="utf-8-sig") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [row["Nick"] for row in rows] == ["A", "B", "C"]
+    assert all(row["Source"].startswith("FACEIT") for row in rows)
+    players = CssStatsImporter().load("stats.csv")
+    assert [p.source for p in players] == [row["Source"] for row in rows]
 
 
 @pytest.mark.parametrize("key", [None, "  "])
