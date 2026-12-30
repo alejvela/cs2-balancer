@@ -1,5 +1,7 @@
 # CS2 Team Balancer
 
+See the [v1.0 public contracts and migration policy](docs/v1_public_contracts.md).
+
 For v0.8.0 engine contracts, see the
 [v0.7 to v0.8 migration guide](docs/v07_to_v08_migration.md) and
 [acceptance evidence and release checklist](docs/v08_release_readiness.md).
