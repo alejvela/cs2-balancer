@@ -317,3 +317,26 @@ assert "main" not in sys.modules
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_facade_optimization_only_and_report_paths_for_assigned_csv(tmp_path):
+    balancer = create_balancing_composition(small_config()).balancer
+    source = tmp_path / "stats.csv"
+    source.write_text(
+        "Nick,SteamID,ELO,KD,Team\n"
+        "A,101,1500,1.1,1\nB,102,1400,0.9,1\n"
+        "C,103,1450,1.0,2\nD,104,1450,1.0,2\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        balancer.balance(source, number_of_teams=2)
+
+    output = tmp_path / "report.html"
+    result = balancer.run_and_export(source, number_of_teams=2, output=output)
+    assert isinstance(result, EvaluationResult)
+    assert result.mode is ReportMode.PREASSIGNED
+    assert output.is_file()
+    assert result.initial_score == result.final_score
+    assert result.improvement == result.iterations == 0
+    assert result.total_evaluations == 1
+    assert "schema_version" not in result.as_dict()

@@ -70,6 +70,15 @@ def test_real_fixture_imports_one_map_with_ten_players(tmp_path: Path) -> None:
     assert len(result.maps[0].performances) == 10
 
 
+def test_map_import_preserves_asymmetric_team_labels(tmp_path: Path) -> None:
+    write_map(tmp_path / "final" / "map.csv", row_overrides={5: {"team": "team-a"}})
+    result = scan(tmp_path, final=BestOf.BO1)
+    assert not result.invalid_files
+    (played,) = result.maps
+    teams = [row.team for row in played.performances]
+    assert teams.count("team-a") == 6 and teams.count("team-b") == 4
+
+
 def test_folders_are_series_boundaries_and_maps_are_ordered(tmp_path: Path) -> None:
     write_map(tmp_path / "z-series" / "map-2.csv", mapnumber=2)
     write_map(tmp_path / "a-series" / "map-1.csv", mapnumber=1)

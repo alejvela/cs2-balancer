@@ -316,6 +316,11 @@ def test_operational_errors(args, code, identifier, capsys):
     assert document["error"]["identifier"] == identifier
     assert document["error"]["code"] == code
     assert document["status"] == "error" and document["result"] is None
+    assert document["evaluation_only"] is None
+    if identifier == "INVALID_ARGUMENT":
+        assert document["source"] is None and document["mode"] is None
+    else:
+        assert (document["source"], document["mode"]) == ("csv", "global")
     assert identifier in err and "sensitive-value" not in out + err
 
 

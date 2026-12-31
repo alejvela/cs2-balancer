@@ -120,6 +120,7 @@ def test_input_errors(tmp_path, capsys):
     root, output = tmp_path / "lan", tmp_path / "report.html"
     code, doc, _ = invoke(root, output, capsys=capsys)
     assert code == 3 and doc["error"]["identifier"] == "INVALID_TOURNAMENT_DIRECTORY"
+    assert "result" not in doc
     root.mkdir()
     for flags, code, ident in [
         ([], 3, "NO_VALID_MAPS"),
@@ -128,6 +129,10 @@ def test_input_errors(tmp_path, capsys):
     ]:
         actual, doc, _ = invoke(root, output, *flags, capsys=capsys)
         assert actual == code and doc["error"]["identifier"] == ident
+        if ident == "NO_VALID_MAPS":
+            assert doc["result"]["valid_maps"] == 0
+        else:
+            assert "result" not in doc
         assert doc["status"] == "error" and not output.exists()
 
 
