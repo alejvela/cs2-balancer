@@ -20,7 +20,7 @@ installed/bin/cs2-balancer tournament-report --help
 ```
 
 En Windows use `installed\Scripts\python.exe` y
-`installed\Scripts\cs2-balancer.exe`. pip resuelve requests y PyYAML.
+`installed\Scripts\cs2-balancer.exe`. pip instala requests y sus dependencias.
 Ante WinError 4551, compruebe el evento de Control de aplicaciones para el
 launcher y ejecute desde el directorio externo:
 

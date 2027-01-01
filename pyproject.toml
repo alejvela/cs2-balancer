@@ -14,7 +14,6 @@ authors = [
 ]
 dependencies = [
     "requests>=2.31,<3.0",
-    "PyYAML>=6.0,<7.0",
 ]
 
 [project.scripts]
@@ -37,7 +36,6 @@ where = ["."]
 include = [
     "application*",
     "configuration*",
-    "core*",
     "evaluation*",
     "exporters*",
     "generators*",
@@ -118,7 +116,6 @@ ignore = [
 known-first-party = [
     "application",
     "configuration",
-    "core",
     "evaluation",
     "exporters",
     "generators",
