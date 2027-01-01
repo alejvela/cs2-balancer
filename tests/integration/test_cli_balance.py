@@ -1,12 +1,17 @@
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 import cs2_balancer_cli as cli
+import main
 from application.balancing_application import BalancingApplication
+from configuration.application_config import ApplicationConfig
 from importers import balance_source
+from optimizer.modes.optimization_mode import OptimizationMode
+from tests.acceptance.test_v08_engine_contracts import acceptance_config
 
 ARGS = [
     "balance",
@@ -50,6 +55,57 @@ def offline(monkeypatch, tmp_path):
         monkeypatch.setattr(balance_source, name, forbidden)
     monkeypatch.setattr("socket.socket.connect", forbidden)
     monkeypatch.setattr("requests.sessions.Session.__init__", forbidden)
+
+
+@pytest.mark.parametrize("legacy", [True, False], ids=["main", "cli"])
+@pytest.mark.parametrize(
+    "incumbent,nodes,proven",
+    [(True, 1000, True), (False, 1000, True), (True, 1, False),
+     (False, 5, False), (False, 1, None)],
+)
+def test_global_console_matches_certificate(legacy, incumbent, nodes, proven, monkeypatch, capsys):
+    source = write_roster()
+    output = Path("report.html")
+    results = []
+    run = BalancingApplication.run
+
+    def observe(application, request):
+        result = run(application, request)
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(BalancingApplication, "run", observe)
+    if legacy:
+        config = acceptance_config(
+            OptimizationMode.GLOBAL, use_incumbent=incumbent, maximum_nodes=nodes
+        )
+        config = replace(
+            config, debug_final_teams=True,
+            paths=replace(config.paths, generated_stats=source, output_report=output),
+        )
+        monkeypatch.setattr(ApplicationConfig, "production_defaults", classmethod(lambda cls: config))
+        code = main.main()
+    else:
+        flag = "--global-use-incumbent" if incumbent else "--global-no-incumbent"
+        code = cli.main([*ARGS, "--mode", "global", "--output", str(output),
+                         "--global-max-nodes", str(nodes), flag])
+
+    lines = capsys.readouterr().out.splitlines()
+    headings = [line for line in lines if line.startswith("EQUIPOS ")]
+    if proven is None:
+        assert code == (1 if legacy else 8)
+        assert not results and not headings
+        assert not list(Path.cwd().rglob("*.html"))
+        return
+
+    assert code == 0
+    (result,) = results
+    assert result.optimality_proven is result.proof_certificate.optimality_proven is proven
+    assert result.stopped_by_limit is (not proven)
+    assert (result.initial_score is None) is (not incumbent)
+    assert headings == ["EQUIPOS ÓPTIMOS GLOBAL" if proven else "EQUIPOS GLOBAL"]
+    assert f"Óptimo demostrado:      {'SÍ' if proven else 'NO'}" in lines
+    assert output.is_file()
 
 
 @pytest.mark.parametrize(
