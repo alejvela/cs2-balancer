@@ -1,4 +1,4 @@
-include README.md RELEASE_NOTES.md CONTRIBUTING.md config.yaml
+include README.md RELEASE_NOTES.md CONTRIBUTING.md
 prune tests
 prune data
 prune output

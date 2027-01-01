@@ -5,6 +5,7 @@ import sys
 import tarfile
 import tomllib
 import venv
+from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -66,6 +67,9 @@ def installed_cli(tmp_path_factory):
     (wheel,) = wheels.glob("*.whl")
     with ZipFile(wheel) as archive:
         packaged = set(archive.namelist())
+        (metadata,) = (name for name in packaged if name.endswith(".dist-info/METADATA"))
+        headers = BytesParser().parsebytes(archive.read(metadata), headersonly=True)
+        assert not any("pyyaml" in req.lower() for req in headers.get_all("Requires-Dist", []))
     with (ROOT / "pyproject.toml").open("rb") as stream:
         config = tomllib.load(stream)["tool"]["setuptools"]
     modules = {name + ".py" for name in config["py-modules"]}
@@ -73,6 +77,7 @@ def installed_cli(tmp_path_factory):
         for directory in ROOT.glob(pattern):
             modules.update(path.relative_to(ROOT).as_posix() for path in directory.rglob("*.py"))
     for files in (members, packaged):
+        assert files.isdisjoint({"config.yaml", "core/config.py"})
         assert modules <= files, modules - files
         assert not any(path.split("/")[0] in {"tests", "data", "output", "build", ".env"}
                        for path in files)

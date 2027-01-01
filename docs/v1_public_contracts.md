@@ -16,7 +16,7 @@ do not expand the public surface.
 | Runner injection, composition, custom optimizers and scoring configuration | Advanced | Pin and retest custom integrations on minor upgrades |
 | Factories, workflows, search state, caches, transaction machinery, scraper clients, templates, presentation strings | Internal | Use the application or CLI |
 | `python main.py`, `main.main()` | Deprecated, functional throughout 1.0 | Use `cs2-balancer balance` or construct requests |
-| `config.yaml`, `core.config.Config(file)` (legacy core.Config), PyYAML | Legacy file, helper and dependency respectively, outside stable configuration | No implicit YAML overlay or promised YAML conversion. Disposition deferred to SCRUM-73 |
+| `config.yaml`, `core.config.Config(file)`, PyYAML | Removed in SCRUM-73, outside supported configuration | [Manual migration and inventory](legacy_configuration.md). No YAML discovery or conversion |
 | `GlobalExecutionUnavailableError` | Legacy import compatibility | Production supplies a runner |
 
 Only listed behavior is stable. Patch releases may fix deviations with

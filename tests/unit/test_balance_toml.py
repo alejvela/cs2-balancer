@@ -181,3 +181,24 @@ def test_invalid_faceit_fields(tmp_path, snippet):
     path.write_text(f'schema_version=1\n[balance]\nsource="faceit"\ninput="roster.csv"\n{snippet}')
     with pytest.raises(BalanceConfigError):
         effective_balance_config(path, {})
+
+
+def test_yaml_does_not_change_effective_configuration(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "event.toml"
+    path.write_text('schema_version=1\n[balance]\nteams=3\nteam_size=6\n')
+    flags = {"source": "csv", "input": "stats.csv"}
+    defaults = ApplicationConfig.production_defaults()
+    baseline = effective_balance_config(None, flags)
+    expected = replace(
+        baseline, event=replace(defaults.event, number_of_teams=2, team_size=6)
+    )
+
+    def resolve():
+        return effective_balance_config(path, {**flags, "teams": 2})
+
+    assert resolve() == expected
+    Path("config.yaml").write_text("teams:\n  count: 8\n  size: 9\n")
+    assert ApplicationConfig.production_defaults() == defaults
+    assert effective_balance_config(None, flags) == baseline
+    assert resolve() == expected
