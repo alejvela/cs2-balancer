@@ -78,7 +78,7 @@ class BalanceWorkflow:
                 debug_title = "EQUIPOS PREASIGNADOS EVALUADOS"
             elif isinstance(result, GlobalReportResult):
                 debug_title = "EQUIPOS GLOBAL"
-                if self.legacy_console or result.optimality_proven:
+                if result.optimality_proven:
                     debug_title = "EQUIPOS ÓPTIMOS GLOBAL"
             else:
                 debug_title = "EQUIPOS OPTIMIZADOS"

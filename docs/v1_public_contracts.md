@@ -169,9 +169,13 @@ in proof_certificate, including exhaustion, complete root, safe symmetry and
 pruning, exact ranking, in-domain incumbent, verified traversal and exact
 independent score verification.
 See [certificate conditions](global_bound_proof_contracts.md). Inconsistent
-verification can raise RuntimeError. Finding for review (SCRUM-74): the
-historical GLOBAL console heading can imply a stronger claim. Never parse
-it as proof. Its wording remains unchanged.
+verification can raise RuntimeError.
+
+SCRUM-74 corrects the legacy console wording to match the CLI. When final
+teams are printed, GLOBAL uses `EQUIPOS ÓPTIMOS GLOBAL` only if
+`optimality_proven` is true. Other usable GLOBAL results now print
+`EQUIPOS GLOBAL` even in legacy mode. This is a text-only correction.
+Use the result flag and certificate for proof, not the heading.
 
 ## CLI and operational formats
 

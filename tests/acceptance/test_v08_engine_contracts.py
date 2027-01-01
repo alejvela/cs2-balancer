@@ -159,7 +159,8 @@ def test_python_main_csv_engine_report_subprocess(tmp_path, mode, use_incumbent,
     assert not completed.stderr
     assert mode.value.upper() in completed.stdout
     if mode is OptimizationMode.GLOBAL:
-        assert "EQUIPOS ÓPTIMOS GLOBAL" in completed.stdout.splitlines()
+        heading = "EQUIPOS GLOBAL" if nodes == 1 else "EQUIPOS ÓPTIMOS GLOBAL"
+        assert heading in completed.stdout.splitlines()
         if nodes == 1:
             assert "Óptimo demostrado:      NO" in completed.stdout
     html = destination.read_text(encoding="utf-8")
