@@ -76,7 +76,8 @@ The balancing engine retains the v0.5 baseline capabilities:
 
 ## Requirements and installation
 
-- Python >= 3.11
+- Python >= 3.11 is the installation minimum. The [CI certification matrix](docs/distribution.md#matriz-de-certificación)
+  covers standard CPython 3.11–3.14 on Ubuntu and Windows.
 - A FACEIT API key for the default live refresh in the balancing application
   (the tournament CSV-to-report flow does not require FACEIT)
 
