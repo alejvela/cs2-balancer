@@ -332,6 +332,10 @@ title. A player may receive several titles.
 
 ## Verification
 
+The [CI matrix](distribution.md#matriz-de-certificación) defines the tested
+interpreters and platforms. The package requirement `>=3.11` sets the
+installation minimum only.
+
 Run the full suite. In tests/acceptance, test_balancing_application_api,
 test_application_behavior_contract, test_v08_engine_contracts and
 test_v08_fingerprint_evidence protect dispatch, reports and frozen evidence.
